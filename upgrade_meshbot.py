@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upgrade v0.1, v0.2, v0.3, v0.3.1, v0.3.2, v0.3.3, v0.3.4 or v0.3.5 in place; never flashes. Preserve existing channel schema."""
+"""Upgrade v0.1, v0.2, v0.3, v0.3.1, v0.3.2, v0.3.3, v0.3.4 v0.3.5 or v0.3.6 or v0.3.7 in place; never flashes. Preserve existing channel schema."""
 from pathlib import Path
 import argparse, re, shutil, sys
 from datetime import datetime
@@ -12,10 +12,10 @@ def upgrade(source):
     d=source/'examples/companion_radio'; cpp=d/'MyMesh.cpp'; hp=d/'MyMesh.h'; bot=d/'MeshBot.h'; ini=source/'variants/heltec_v4/platformio.ini'
     c,h,b,v=[p.read_text() for p in (cpp,hp,bot,ini)]
     if 'CUSTOM_MESHBOT_V01' not in c or 'meshbot01' not in b or '0x4d423031' not in b: raise RuntimeError('Expected MeshBot source')
-    if 'MeshBot v0.3.6' in b: raise RuntimeError('v0.3.6 already installed')
-    prior_remote=any(x in b for x in ('MeshBot v0.3.3 online.','MeshBot v0.3.4 online.','MeshBot v0.3.5 online.'))
+    if 'MeshBot v0.3.8' in b: raise RuntimeError('v0.3.8 already installed')
+    prior_remote=any(x in b for x in ('MeshBot v0.3.3 online.','MeshBot v0.3.4 online.','MeshBot v0.3.5 online.','MeshBot v0.3.6 online.','MeshBot v0.3.7 online.'))
     prior03='DMRecovery.h' in b
-    if prior03 and (not any(x in b for x in ('MeshBot v0.3 online.','MeshBot v0.3.1 online.','MeshBot v0.3.2 online.','MeshBot v0.3.3 online.','MeshBot v0.3.4 online.','MeshBot v0.3.5 online.')) or not (d/'DMRecovery.h').is_file() or c.count('meshbot.replayTick(')!=1 or c.count('meshbot.capture(')!=1):raise RuntimeError('Unexpected v0.3 source')
+    if prior03 and (not any(x in b for x in ('MeshBot v0.3 online.','MeshBot v0.3.1 online.','MeshBot v0.3.2 online.','MeshBot v0.3.3 online.','MeshBot v0.3.4 online.','MeshBot v0.3.5 online.','MeshBot v0.3.6 online.','MeshBot v0.3.7 online.')) or not (d/'DMRecovery.h').is_file() or c.count('meshbot.replayTick(')!=1 or c.count('meshbot.capture(')!=1):raise RuntimeError('Unexpected v0.3 source')
     if '_ad_hoc_relay_enabled || _prefs.isRepeatEn()' not in c or (not prior_remote and 'Error: local bot CLI only' not in c) or 'esp_ota_set_boot_partition(loader_partition)' in (d/'main.cpp').read_text(): raise RuntimeError('Unexpected relay/standalone configuration')
     anchor='[env:'+ENV+']\n'; seg=v.split(anchor,1)[1].split('\n[',1)[0]
     if 'MAX_GROUP_CHANNELS=40' not in seg or 'board_build.partitions' in seg: raise RuntimeError('Unexpected board config')
@@ -64,11 +64,28 @@ def upgrade(source):
         if c.count(new_remote)!=1 or old_remote in c:raise RuntimeError("Unexpected v0.3.3 remote hook")
     else:c=once(c,old_remote,new_remote)
     utc_helper='  uint32_t meshbotUTC() { return getRTCClock()->getCurrentTime(); }\n  void meshbotSaveChannels() { saveChannels(); }\n'
-    if 'MeshBot v0.3.5 online.' in b:
-        if h.count(utc_helper)!=1:raise RuntimeError('Unexpected v0.3.5 clock helper')
-    else:h=once(h,'public:\n  void savePrefs() {','public:\n'+utc_helper+'  void savePrefs() {')
-    h=once(h,utc_helper,utc_helper+'  void meshbotSetUTC(uint32_t t) { getRTCClock()->setCurrentTime(t); }\n  void meshbotRandom(uint8_t* data, size_t n) { getRNG()->random(data,n); }\n')
-    backup=source.parent/('before-v036-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'));backup.mkdir()
+    clock_helpers=utc_helper+'  void meshbotSetUTC(uint32_t t) { getRTCClock()->setCurrentTime(t); }\n  void meshbotRandom(uint8_t* data, size_t n) { getRNG()->random(data,n); }\n'
+    if any(x in b for x in ('MeshBot v0.3.6 online.','MeshBot v0.3.7 online.')):
+        if h.count(clock_helpers)!=1:raise RuntimeError('Unexpected v0.3.6 clock helpers')
+    else:
+        if 'MeshBot v0.3.5 online.' in b:
+            if h.count(utc_helper)!=1:raise RuntimeError('Unexpected v0.3.5 clock helper')
+        else:h=once(h,'public:\n  void savePrefs() {','public:\n'+utc_helper+'  void savePrefs() {')
+        h=once(h,utc_helper,clock_helpers)
+    # Hook only authenticated responses to our own tagged telemetry request.
+    c=once(c,'void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, uint8_t len) {', 'void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, uint8_t len) {\n  if (meshbot.probeResponse(contact, data, len)) return;')
+    c=once(c,'uint8_t extra_type, uint8_t* extra, uint8_t extra_len) {\n  if (extra_type == PAYLOAD_TYPE_RESPONSE', 'uint8_t extra_type, uint8_t* extra, uint8_t extra_len) {\n  if (extra_type == PAYLOAD_TYPE_RESPONSE && meshbot.probeResponse(contact, extra, extra_len)) return false;\n  if (extra_type == PAYLOAD_TYPE_RESPONSE')
+    h=once(h,clock_helpers,clock_helpers+"""  void meshbotSaveContacts() { saveContacts(); }
+  bool meshbotProbe(ContactInfo& recipient, uint32_t& tag, uint32_t& timeout) {
+    // Match stock path-discovery: request base telemetry only, force flood, restore path.
+    uint8_t data[9] = {REQ_TYPE_GET_TELEMETRY_DATA, 0xFE, 0, 0, 0, 0, 0, 0, 0};
+    getRNG()->random(&data[5],4);
+    uint8_t old=recipient.out_path_len; recipient.out_path_len=OUT_PATH_UNKNOWN;
+    int rc=sendRequest(recipient,data,sizeof(data),tag,timeout); recipient.out_path_len=old;
+    return rc!=MSG_SEND_FAILED;
+  }
+""")
+    backup=source.parent/('before-v038-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'));backup.mkdir()
     paths=[cpp,hp,bot,ini]+([d/'DMRecovery.h'] if prior03 else [])
     for p in paths:shutil.copy2(p,backup/p.name)
     for name in ('firmware.bin','firmware-merged.bin','partitions.bin'):
@@ -81,7 +98,7 @@ def upgrade(source):
         for p in paths:shutil.copy2(backup/p.name,p)
         if not prior03 and (d/'DMRecovery.h').exists():(d/'DMRecovery.h').unlink()
         raise
-    print('SUCCESS: v0.3.6 source installed. Backup:',backup)
+    print('SUCCESS: v0.3.8 source installed. Backup:',backup)
     print('No radio flashed. Existing archive and channel ACL schema preserved.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,default=Path.home()/'meshbot-v01-work/source')

@@ -11,7 +11,7 @@ def run(*args):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--work',type=Path,default=Path.home()/'meshbot-build-v036')
+    p.add_argument('--work',type=Path,default=Path.home()/'meshbot-build-v038')
     args=p.parse_args(); work=args.work.expanduser().resolve(); source=work/'source'
     if work.exists(): raise RuntimeError(f'Work directory already exists: {work}; choose a new --work.')
     if ROOT==work or ROOT in work.parents: raise RuntimeError('Keep build directory outside the release repository.')

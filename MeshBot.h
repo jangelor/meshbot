@@ -44,6 +44,13 @@ class MeshBot {
   static constexpr uint32_t MAGIC = 0x4d423031;
   struct Channel { uint8_t key[16]; uint8_t enabled; };
   struct User { uint8_t key[32]; uint64_t access, notify; };
+  // Independent policy overlay; existing manual ACLs retain their original format.
+  struct Policy { uint8_t mode, key[16]; }; // 0 explicit, 1 Favorites, 2 priority whitelist
+  Policy policies[CH]{};
+  uint64_t autoAccess[USERS]{};
+  uint32_t lastPolicySync=0; bool policySynced=false;
+  bool occupied(int u) const { return cfg.users[u].access || cfg.users[u].notify || autoAccess[u]; }
+  uint64_t effective(int u) const {return cfg.users[u].access|autoAccess[u];}
   struct Config { uint32_t magic; uint8_t enabled, names; Channel ch[CH]; User users[USERS]; } cfg{};
   struct Record { uint32_t seq, sent, received; uint8_t key[16]; char text[MAX_TEXT_LEN+1]; uint32_t checksum; };
   struct State { bool seen, pendingNotice; uint32_t last, lastNotice, lastRequest; uint32_t base[CH], from[CH], to[CH]; } state[USERS]{};
@@ -55,10 +62,10 @@ class MeshBot {
   uint32_t cursorErrors=0;
   static uint32_t cursorCRC(const CursorDisk& d){uint32_t h=2166136261UL;auto b=(const uint8_t*)&d;for(size_t i=0;i<offsetof(CursorDisk,crc);i++)h=(h^b[i])*16777619UL;return h;}
   static void cursorPath(int u,char* p){snprintf(p,18,"/mbcur%02d.dat",u);}
-  void loadCursor(MyMesh& m,int u){if(cursorLoaded[u])return;cursorLoaded[u]=true;if(!cfg.users[u].access)return;char p[18];cursorPath(u,p);if(!SPIFFS.exists(p))return;
+  void loadCursor(MyMesh& m,int u){if(cursorLoaded[u])return;cursorLoaded[u]=true;if(!effective(u))return;char p[18];cursorPath(u,p);if(!SPIFFS.exists(p))return;
     File f=SPIFFS.open(p,"r");CursorDisk d{};bool ok=f&&f.read((uint8_t*)&d,sizeof(d))==sizeof(d)&&f.size()==sizeof(d);if(f)f.close();if(!ok||d.magic!=0x4d424335||cursorCRC(d)!=d.crc||memcmp(d.key,cfg.users[u].key,32)){cursorErrors++;return;}
     State& st=state[u];for(int c=0;c<CH;c++)if(access(m,u,c)&&!memcmp(d.slot[c].key,cfg.ch[c].key,16)){scan(c);auto& q=d.slot[c];if(q.base>latest[c]||q.to>latest[c]||q.from>q.to)continue;st.base[c]=q.base;st.from[c]=q.from;st.to[c]=q.to;if(q.from)st.pendingNotice=true;cursorRestored[u]=true;}}
-  bool saveCursor(MyMesh& m,int u){char p[18];cursorPath(u,p);if(!cfg.users[u].access){if(SPIFFS.exists(p)&&!SPIFFS.remove(p)){cursorErrors++;return false;}return true;}CursorDisk d{};d.magic=0x4d424335;memcpy(d.key,cfg.users[u].key,32);State& st=state[u];for(int c=0;c<CH;c++)if(access(m,u,c)){memcpy(d.slot[c].key,cfg.ch[c].key,16);d.slot[c].base=st.base[c];d.slot[c].from=st.from[c];d.slot[c].to=st.to[c];}d.crc=cursorCRC(d);
+  bool saveCursor(MyMesh& m,int u){char p[18];cursorPath(u,p);if(!effective(u)){if(SPIFFS.exists(p)&&!SPIFFS.remove(p)){cursorErrors++;return false;}return true;}CursorDisk d{};d.magic=0x4d424335;memcpy(d.key,cfg.users[u].key,32);State& st=state[u];for(int c=0;c<CH;c++)if(access(m,u,c)){memcpy(d.slot[c].key,cfg.ch[c].key,16);d.slot[c].base=st.base[c];d.slot[c].from=st.from[c];d.slot[c].to=st.to[c];}d.crc=cursorCRC(d);
     // Avoid writes for unchanged state, including ordinary repeated adverts.
     File r=SPIFFS.open(p,"r");if(r){CursorDisk old{};bool same=r.read((uint8_t*)&old,sizeof(old))==sizeof(old)&&!memcmp(&d,&old,sizeof(d));r.close();if(same)return true;}
     File f=SPIFFS.open(p,"w");if(!f){cursorErrors++;return false;}bool ok=f.write((const uint8_t*)&d,sizeof(d))==sizeof(d);f.flush();f.close();if(!ok)cursorErrors++;return ok;}
@@ -78,6 +85,9 @@ class MeshBot {
     if(!prefs.begin("meshbot01",false)) return false;
     size_t n=prefs.getBytesLength("cfg");
     uint8_t ac=1,hd=5,hm=10;
+    if(prefs.getBytesLength("chanPolicy")==sizeof(policies)&&prefs.getBytes("chanPolicy",policies,sizeof(policies))==sizeof(policies)){
+      for(auto& p:policies)if(p.mode>2)p=Policy{};
+    }else memset(policies,0,sizeof(policies));
     if(prefs.getBytesLength("autoChan")==1&&prefs.getBytes("autoChan",&ac,1)==1)autoChannel=ac!=0;
     if(prefs.getBytesLength("histMax")==1&&prefs.getBytes("histMax",&hm,1)==1&&hm>=1&&hm<=PAGE)historyMax=hm;
     if(prefs.getBytesLength("histDefault")==1&&prefs.getBytes("histDefault",&hd,1)==1&&hd>=1&&hd<=PAGE)historyDefault=hd;
@@ -122,18 +132,45 @@ class MeshBot {
     uint32_t first=oldest(c); if(s.from[c]>first)first=s.from[c];
     return s.to[c]>=first?s.to[c]-first+1:0;
   }
-  int userFor(const uint8_t* key) { for(int i=0;i<USERS;i++) if(cfg.users[i].access && !memcmp(key,cfg.users[i].key,32)) return i; return -1; }
-  bool access(MyMesh& m,int u,int c) { return u>=0 && u<USERS && allowedChannel(m,c) && (cfg.users[u].access&channelBit(c)); }
+  int userFor(const uint8_t* key) { for(int i=0;i<USERS;i++) if(occupied(i) && !memcmp(key,cfg.users[i].key,32)) return i; return -1; }
+  bool access(MyMesh& m,int u,int c) { return u>=0 && u<USERS && allowedChannel(m,c) && (effective(u)&channelBit(c)); }
+  bool policyBound(int c){return policies[c].mode && !memcmp(policies[c].key,cfg.ch[c].key,16);}
+  uint64_t eligible(MyMesh& m,const uint8_t* key,uint64_t fav,uint64_t priority){
+    if(!(fav|priority))return 0;
+    auto* p=m.lookupContactByPubKey(key,32);if(!p||p->type!=ADV_TYPE_CHAT)return 0;
+    return (p->isFav()?fav:0) | ((p->isFav()||recovery.manualPriority(key))?priority:0);
+  }
+  void policyMasks(MyMesh& m,uint64_t& fav,uint64_t& priority){fav=priority=0;
+    for(int c=0;c<CH;c++)if(policyBound(c)&&allowedChannel(m,c)){if(policies[c].mode==1)fav|=channelBit(c);else if(policies[c].mode==2)priority|=channelBit(c);}}
+  void syncPolicy(MyMesh& m,bool force=false){
+    uint32_t now=millis();if(!force&&policySynced&&now-lastPolicySync<1000)return;policySynced=true;lastPolicySync=now;
+    uint64_t fav,priority;policyMasks(m,fav,priority);bool changed=false;
+    for(int u=0;u<USERS;u++)if(occupied(u)){
+      uint64_t old=autoAccess[u],next=eligible(m,cfg.users[u].key,fav,priority);autoAccess[u]=next;
+      uint64_t lost=(old|cfg.users[u].notify)&~effective(u);
+      if(lost){if(job.active&&job.user==u)job.active=false;loadCursor(m,u);
+        if(cfg.users[u].notify&lost){cfg.users[u].notify&=~lost;changed=true;}
+        for(int c=0;c<CH;c++)if(lost&channelBit(c))state[u].base[c]=state[u].from[c]=state[u].to[c]=0;
+        saveCursor(m,u);
+      }
+      if(!occupied(u)){state[u]=State{};cursorLoaded[u]=cursorRestored[u]=false;}
+    }
+    if(changed)save();
+  }
+  int policyUser(MyMesh& m,const uint8_t* key){int u=userFor(key);if(u>=0)return u;
+    uint64_t fav,priority;policyMasks(m,fav,priority);uint64_t bits=eligible(m,key,fav,priority);if(!bits)return -1;
+    for(int i=0;i<USERS;i++)if(!occupied(i)){cfg.users[i]=User{};memcpy(cfg.users[i].key,key,32);autoAccess[i]=bits;state[i]=State{};cursorLoaded[i]=true;cursorRestored[i]=false;return i;}return -1;
+  }
   static bool hashtag(const char* name){size_t n=strlen(name);if(n<2||n>31||name[0]!='#')return false;for(size_t i=1;i<n;i++){char c=name[i];if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'))return false;}return true;}
   static void hashtagKey(const char* name,uint8_t* key){memset(key,0,32);mesh::Utils::sha256(key,16,(const uint8_t*)name,strlen(name));}
   bool publicHashtag(MyMesh& m,int c){ChannelDetails d{};uint8_t k[32];if(!slotOK(c)||!m.getChannel(c,d)||!hashtag(d.name))return false;hashtagKey(d.name,k);return !memcmp(k,d.channel.secret,32);}
   // Never overwrite a configured channel, enable a disabled existing archive, or grant a private key.
   bool selfSubscribe(MyMesh& m,const ContactInfo& from,const char* token,int& u,int& c,char* error){
-    if(!autoChannel||!hashtag(token))return false;int role=recovery.serviceRole(from.id.pub_key);if(role<2){strcpy(error,"Send JOIN before subscribing to hashtags.");return false;}
+    if(!autoChannel||!hashtag(token))return false;int role=recovery.serviceRole(from.id.pub_key);if(role<2){char reg[150]{};recovery.command(from,"JOIN",reg,false);role=recovery.serviceRole(from.id.pub_key);if(role<2){snprintf(error,150,"%.95s Retry SUBSCRIBE after approval.",reg);return false;}}
     int found=-1;for(int i=0;i<CH;i++){ChannelDetails d{};if(m.getChannel(i,d)&&d.name[0]&&!strcasecmp(d.name,token)){if(found>=0||strcmp(d.name,token)){strcpy(error,"Ambiguous hashtag; ask admin.");return false;}found=i;}}
-    if(found>=0&&(!publicHashtag(m,found)||!allowedChannel(m,found))){strcpy(error,"Existing archive restricted or disabled; ask admin.");return false;}
+    if(found>=0&&(!publicHashtag(m,found)||!allowedChannel(m,found)||policyBound(found))){strcpy(error,"Existing archive restricted or disabled; ask admin.");return false;}
     if(u>=0){int count=0;for(int i=0;i<CH;i++)if((cfg.users[u].notify&channelBit(i))&&publicHashtag(m,i))count++;if((found<0||!(cfg.users[u].notify&channelBit(found)))&&count>=(role==3?10:3)){strcpy(error,"Hashtag subscription quota reached. UNSUBSCRIBE first.");return false;}}
-    int newUser=u;if(newUser<0){for(int i=0;i<USERS;i++)if(!cfg.users[i].access){newUser=i;break;}if(newUser<0){strcpy(error,"Channel user table full.");return false;}}
+    int newUser=u;if(newUser<0){for(int i=0;i<USERS;i++)if(!occupied(i)){newUser=i;break;}if(newUser<0){strcpy(error,"Channel user table full.");return false;}}
     if(found<0){for(int i=10;i<CH;i++){ChannelDetails d{};if(!m.getChannel(i,d)||d.name[0]||cfg.ch[i].enabled)continue;bool used=false;for(int j=0;j<USERS;j++)if(cfg.users[j].access&channelBit(i))used=true;char path[16];fileName(i,path);if(used||SPIFFS.exists(path))continue;found=i;break;}
       if(found<0){strcpy(error,"No vacant dynamic channel slots; ask admin.");return false;}
       ChannelDetails d{};strncpy(d.name,token,sizeof(d.name)-1);hashtagKey(token,d.channel.secret);if(!m.setChannel(found,d)){strcpy(error,"Channel creation failed.");return false;}m.meshbotSaveChannels();
@@ -167,7 +204,7 @@ class MeshBot {
     f.flush(); f.close(); if(ok)latest[c]=r.seq; return ok;
   }
   void resetUser(MyMesh& m,int u){state[u]=State{};cursorLoaded[u]=true;cursorRestored[u]=false;saveCursor(m,u);if(job.active&&job.user==u)job.active=false;}
-  void resetSlot(MyMesh& m,int c){ for(int u=0;u<USERS;u++){if(!cfg.users[u].access)continue;loadCursor(m,u);state[u].base[c]=0;state[u].from[c]=0;state[u].to[c]=0;saveCursor(m,u);} if(job.active&&job.slot==c)job.active=false; }
+  void resetSlot(MyMesh& m,int c){ for(int u=0;u<USERS;u++){if(!occupied(u))continue;loadCursor(m,u);state[u].base[c]=0;state[u].from[c]=0;state[u].to[c]=0;saveCursor(m,u);} if(job.active&&job.slot==c)job.active=false; }
   void start(int u,int c,bool notice=false){job=Job{};job.active=true;job.user=u;job.slot=c;job.notice=notice;job.next=millis()+5000;}
   void one(int u,const char* s,int c=-1,bool notice=false){if(job.active)return;start(u,c,notice);strncpy(job.text[0],s,MAX_TEXT_LEN);job.count=1;}
   void addRecord(int c,const Record& r,bool catchup){
@@ -200,34 +237,36 @@ class MeshBot {
     s.seen=true;s.last=now;cursorRestored[u]=false;snapshot(m,u);saveCursor(m,u);
   }
 public:
+  bool probeResponse(const ContactInfo& c,const uint8_t* data,size_t len){return init()&&cfg.enabled&&recovery.probeResponse(c.id.pub_key,data,len);}
   void capture(const mesh::Packet& p,uint8_t self,uint32_t utc){if(init()&&cfg.enabled)recovery.capture(p,self,utc);}
   template<class Send> void replayTick(bool busy,bool connected,Send send){if(init()&&cfg.enabled)recovery.tick(busy||job.active||(connected&&!allowBLE),send);}
-  void heard(MyMesh& m,const ContactInfo& contact,bool local=false){if(init()&&cfg.enabled){recovery.sync(m);recovery.heard(contact.id.pub_key,local,idleMs);}adverts++;if(init()&&cfg.enabled){int u=userFor(contact.id.pub_key);if(u>=0){recognized++;activity(m,u);}}}
+  void heard(MyMesh& m,const ContactInfo& contact,bool local=false){if(init()&&cfg.enabled){recovery.sync(m);syncPolicy(m,true);recovery.heard(contact.id.pub_key,local,idleMs);}adverts++;if(init()&&cfg.enabled){int u=userFor(contact.id.pub_key);if(u>=0){recognized++;activity(m,u);}}}
   void channel(MyMesh& m,int c,uint32_t sent,uint32_t received,const char* text){
     if(!init()||!cfg.enabled||!allowedChannel(m,c))return;
     // Optional heuristic only; never grants access. Match one authorized known name.
-    if(cfg.names){const char* sep=strstr(text,": "); if(sep){int match=-1;size_t len=sep-text;for(int u=0;u<USERS;u++)if(access(m,u,c)&&(cfg.users[u].notify&channelBit(c))){ContactInfo* p=m.lookupContactByPubKey(cfg.users[u].key,32);if(p&&strlen(p->name)==len&&!memcmp(p->name,text,len)){if(match!=-1){match=-2;break;}match=u;}}if(match>=0){nameHits++;activity(m,match);}}}
+    if(cfg.names){syncPolicy(m,true);const char* sep=strstr(text,": "); if(sep){int match=-1;size_t len=sep-text;for(int u=0;u<USERS;u++)if(access(m,u,c)&&(cfg.users[u].notify&channelBit(c))){ContactInfo* p=m.lookupContactByPubKey(cfg.users[u].key,32);if(p&&strlen(p->name)==len&&!memcmp(p->name,text,len)){if(match!=-1){match=-2;break;}match=u;}}if(match>=0){nameHits++;activity(m,match);}}}
     if(!append(c,sent,received,text))errors++;else archived++;
   }
   // Return true only for commands consumed by the bot. Unknown DMs retain normal handling.
   bool dm(MyMesh& m,const ContactInfo& from,const char* text,bool local=false){
-    if(!init()||!cfg.enabled)return false; recovery.sync(m);recovery.heard(from.id.pub_key,local,idleMs); dms++; int u=userFor(from.id.pub_key); if(u>=0)activity(m,u);
+    if(!init()||!cfg.enabled)return false; recovery.sync(m);syncPolicy(m,true);if(!ready)return false;recovery.heard(from.id.pub_key,local,idleMs); dms++; int u=userFor(from.id.pub_key); if(u>=0)activity(m,u);
     char cmd[16]{}, channelToken[32]{};int n=historyDefault;char tail;int fields=sscanf(text,"%15s %31s %d %c",cmd,channelToken,&n,&tail);int c=resolveSlot(m,channelToken);
     if(fields<1)return false;
-    bool dmService=!strcasecmp(cmd,"JOIN")||!strcasecmp(cmd,"LEAVE")||!strcasecmp(cmd,"MAIL")||!strcasecmp(cmd,"YES")||!strcasecmp(cmd,"NO")||!strcasecmp(cmd,"PENDING")||(!strcasecmp(cmd,"SUBSCRIBE")&&!strcasecmp(channelToken,"DM"));
+    bool dmService=!strcasecmp(cmd,"CHECK")||!strcasecmp(cmd,"JOIN")||!strcasecmp(cmd,"LEAVE")||!strcasecmp(cmd,"MAIL")||!strcasecmp(cmd,"YES")||!strcasecmp(cmd,"NO")||!strcasecmp(cmd,"PENDING")||(!strcasecmp(cmd,"SUBSCRIBE")&&!strcasecmp(channelToken,"DM"));
     if(dmService){if(job.active||(probeUsed&&millis()-lastProbe<15000)){dropped++;return true;}char b[MAX_TEXT_LEN+1]{};if(!recovery.command(from,text,b,local))return false;probeUsed=true;lastProbe=millis();one(-1,b);memcpy(job.probeKey,from.id.pub_key,32);return true;}
 
     if(!strcasecmp(cmd,"STOP")&&fields==1){if(job.active&&((job.user>=0&&job.user==u)||(job.user<0&&!memcmp(job.probeKey,from.id.pub_key,32)))){job.active=false;}return true;}
     if(!strcasecmp(cmd,"CHANNELS")&&(fields==1||fields==2)&&recovery.serviceRole(from.id.pub_key)>=2){if(job.active||(probeUsed&&millis()-lastProbe<15000)){dropped++;return true;}int first=0;if(fields==2){char* end;long q=strtol(channelToken,&end,10);if(*end||q<0||q>=CH)return true;first=q;}char b[MAX_TEXT_LEN+1]="Hashtag archives:";size_t used=strlen(b);for(int i=first;i<CH;i++)if(publicHashtag(m,i)&&allowedChannel(m,i)){char label[48];channelLabel(m,i,label,sizeof(label));if(used+strlen(label)+25>=sizeof(b)){snprintf(b+used,sizeof(b)-used," More: CHANNELS %d",i);break;}used+=snprintf(b+used,sizeof(b)-used," %s;",label);}probeUsed=true;lastProbe=millis();one(-1,b);memcpy(job.probeKey,from.id.pub_key,32);return true;}
     if(strcasecmp(cmd,"HELP")&&strcasecmp(cmd,"PING")&&strcasecmp(cmd,"STATUS")&&strcasecmp(cmd,"LAST")&&strcasecmp(cmd,"CATCHUP")&&strcasecmp(cmd,"SUBSCRIBE")&&strcasecmp(cmd,"UNSUBSCRIBE"))return false;
     commands++;
+    if(u<0&&(!strcasecmp(cmd,"STATUS")||!strcasecmp(cmd,"SUBSCRIBE")||!strcasecmp(cmd,"UNSUBSCRIBE")||!strcasecmp(cmd,"LAST")||!strcasecmp(cmd,"CATCHUP")))u=policyUser(m,from.id.pub_key);
     bool selfAdded=false, newlyCreated=false;
     if(!strcasecmp(cmd,"SUBSCRIBE")&&fields==2&&hashtag(channelToken)&&!access(m,u,c)&&autoChannel){if(job.active||(probeUsed&&millis()-lastProbe<15000)||(u>=0&&state[u].lastRequest&&millis()-state[u].lastRequest<15000)){dropped++;return true;}char error[MAX_TEXT_LEN+1]="Archive unavailable or not authorized.";newlyCreated=c<0;if(!selfSubscribe(m,from,channelToken,u,c,error)){probeUsed=true;lastProbe=millis();one(-1,error);memcpy(job.probeKey,from.id.pub_key,32);return true;}selfAdded=true;}
     if(u<0){
       if(!strcasecmp(cmd,"STATUS")&&fields==1&&recovery.serviceRole(from.id.pub_key)>=2){if(job.active||(probeUsed&&millis()-lastProbe<15000)){dropped++;return true;}probeUsed=true;lastProbe=millis();one(-1,"DM recovery registered. No channel archives yet. CHANNELS; SUBSCRIBE #hashtag; MAIL.");memcpy(job.probeKey,from.id.pub_key,32);return true;}
       if((!strcasecmp(cmd,"PING")||!strcasecmp(cmd,"HELP"))&&fields==1){
         if(job.active||(probeUsed&&millis()-lastProbe<30000)){dropped++;return true;}
-        probeUsed=true;lastProbe=millis();one(-1,!strcasecmp(cmd,"PING")?"MeshBot v0.3.6 online.":"PING HELP JOIN MAIL LEAVE; SUBSCRIBE #hashtag; CHANNELS; private channels require admin.");memcpy(job.probeKey,from.id.pub_key,32);return true;
+        probeUsed=true;lastProbe=millis();one(-1,!strcasecmp(cmd,"PING")?"MeshBot v0.3.8 online.":"PING HELP JOIN CHECK MAIL LEAVE; SUBSCRIBE #hashtag; CHANNELS; private channels require admin.");memcpy(job.probeKey,from.id.pub_key,32);return true;
       }
       denied++;return false; // no disclosure or RF response for unregistered history requests
     }
@@ -257,17 +296,19 @@ public:
     if(n<1)n=1;if(n>historyMax)n=historyMax;history(m,u,c,n,!strcasecmp(cmd,"CATCHUP"));return true;
   }
   ContactInfo* ack(MyMesh& m,const uint8_t* data){
+    if(!init()||!cfg.enabled)return nullptr;syncPolicy(m,true);
     if(!job.active||!job.waiting||!job.ack||memcmp(data,&job.ack,4))return nullptr;
     ContactInfo* p=m.lookupContactByPubKey(job.user<0?job.probeKey:cfg.users[job.user].key,32);if(!p)return nullptr;
-    acks++;
+    acks++; recovery.confirmed(p->id.pub_key);
     if(job.user>=0){State& s=state[job.user]; if(job.notice){s.pendingNotice=false;s.lastNotice=millis();}
     if(job.slot>=0&&job.delivered[job.pos]){uint32_t q=job.delivered[job.pos];s.from[job.slot]=q+1;if(s.from[job.slot]>s.to[job.slot])s.from[job.slot]=s.to[job.slot]=0;saveCursor(m,job.user);}}
     job.waiting=false;job.ack=0;job.pos++;job.next=millis()+5000;if(job.pos>=job.count){int u=job.user,c=job.slot;bool summary=job.catchup;job.active=false;if(summary&&u>=0&&c>=0&&backlog(m,u,c)){char b[MAX_TEXT_LEN+1],arg[32];channelArg(m,c,arg,sizeof(arg));snprintf(b,sizeof(b),"%lu more possibly missed in %s. CATCHUP %s",(unsigned long)backlog(m,u,c),arg,arg);one(u,b,c);}}return p;
   }
   template<class Clock> void loop(MyMesh& m,Clock timestamp,bool busy,bool connected=false){
-    if(!init()||!cfg.enabled)return;recovery.sync(m);uint32_t now=millis();
+    if(!init()||!cfg.enabled)return;recovery.sync(m);syncPolicy(m);if(!ready)return;uint32_t now=millis();
     rfBlocked=busy;bleBlocked=connected&&!allowBLE;
-    if(job.active&&job.waiting){if(due(now,job.deadline)){if(job.notice)state[job.user].lastNotice=now;job.active=false;errors++;timeouts++;}return;}
+    if(job.active&&job.waiting){recovery.presenceTick(m,true);if(due(now,job.deadline)){if(job.notice)state[job.user].lastNotice=now;job.active=false;errors++;timeouts++;}return;}
+    if(recovery.presenceTick(m,rfBlocked||bleBlocked||job.active))return;
     if(rfBlocked||bleBlocked)return; // respect RF queue; BLE pause optional
     if(!job.active){char notice[MAX_TEXT_LEN+1]{};uint8_t key[32];if(recovery.notice(m,key,notice)){one(-1,notice);memcpy(job.probeKey,key,32);}}
     if(!job.active){for(int u=0;u<USERS;u++){State& s=state[u];if(!s.pendingNotice||!cfg.users[u].notify||!s.seen||now-s.last>=idleMs||(s.lastNotice&&now-s.lastNotice<cooldownMs))continue;
@@ -281,7 +322,8 @@ public:
           else snprintf(b+used,sizeof(b)-used," CATCHUP <name or slot>");}
         one(u,b,-1,true);notices++;break;}s.pendingNotice=false;}}
     if(!job.active||!due(now,job.next)||!due(now,nextTx))return;
-    if(job.user>=0&&(!cfg.users[job.user].access||(job.slot>=0&&!access(m,job.user,job.slot)))){job.active=false;denied++;return;}
+    syncPolicy(m,true);if(!ready||!job.active)return;
+    if(job.user>=0&&(!effective(job.user)||(job.slot>=0&&!access(m,job.user,job.slot)))){job.active=false;denied++;return;}
     ContactInfo* p=m.lookupContactByPubKey(job.user<0?job.probeKey:cfg.users[job.user].key,32);if(!p){job.active=false;noContact++;return;}
     uint32_t timeout=0,a=0;int result=m.sendMessage(*p,timestamp(),0,job.text[job.pos],a,timeout);nextTx=now+10000;
     if(result==MSG_SEND_FAILED||!a){if(job.notice)state[job.user].lastNotice=now;job.active=false;errors++;sendFail++;return;}
@@ -292,13 +334,31 @@ public:
     size_t n=strlen(base); if(strncmp(cmd,base,n)||cmd[n]!=' '||!cmd[n+1])return false;
     const char* p=cmd+n+1; unsigned x=0; for(;*p;p++){if(*p<'0'||*p>'9')return false;x=x*10+(*p-'0');if(x>=(unsigned)max)return false;}return true;
   }
+  static ContactInfo* contactByName(MyMesh& m,const char* token){uint8_t key[32];if(parseKey(token,key))return m.lookupContactByPubKey(key,32);auto it=m.startContactsIterator();ContactInfo c;int count=0;while(it.hasNext(&m,c))if(c.type==ADV_TYPE_CHAT&&!strcasecmp(c.name,token)){memcpy(key,c.id.pub_key,32);count++;}return count==1?m.lookupContactByPubKey(key,32):nullptr;}
+  bool contactCLI(MyMesh& m,const char* command,char* out){
+    if(!strcmp(command,"bot contacts")||!strcmp(command,"bot favorites")||!strncmp(command,"bot contacts ",13)||!strncmp(command,"bot favorites ",14)){bool fav=!strncmp(command,"bot favorites",13);const char* arg=command+(fav?13:12);int start=0;if(*arg){char x;if(sscanf(arg," %d %c",&start,&x)!=1||start<0){strcpy(out,"Use nonnegative list offset");return true;}}auto it=m.startContactsIterator();ContactInfo c;int i=0;size_t used=0;out[0]=0;while(it.hasNext(&m,c)){if(c.type!=ADV_TYPE_CHAT||(fav&&!c.isFav()))continue;if(i++<start)continue;char item[52];snprintf(item,sizeof(item),"%.25s [%02X%02X]%s; ",c.name,c.id.pub_key[0],c.id.pub_key[1],c.isFav()?"*":"");if(used+strlen(item)>112){snprintf(out+used,150-used,"next %d",i-1);return true;}strcpy(out+used,item);used+=strlen(item);}if(!used)strcpy(out,"No contacts in range");return true;}
+    if(!strncmp(command,"bot favorite ",13)){char token[65],mode[8],extra;if(sscanf(command+13,"%64s %7s %c",token,mode,&extra)!=2||(strcmp(mode,"on")&&strcmp(mode,"off"))){strcpy(out,"Use bot favorite <name/full key> on/off");return true;}auto* c=contactByName(m,token);if(!c||c->type!=ADV_TYPE_CHAT){strcpy(out,"Unknown/ambiguous companion; use full key");return true;}if(!strcmp(mode,"on"))c->flags|=1;else c->flags&=~1;m.meshbotSaveContacts();recovery.sync(m,true);syncPolicy(m,true);strcpy(out,"Favorite updated");return true;}
+    return false;
+  }
   static int remoteAccess(const char* cmd){
-    const char* reads[]={"bot","bot status","bot debug","bot queue","bot memory","bot remote","bot idle","bot cooldown","bot channels","bot users","bot dm","bot dm status","bot dm debug","bot dm pool","bot dm users","bot dm favorites","bot storage","bot history","bot autochannel","bot time","bot clock status"};
+    const char* reads[]={"bot","bot status","bot debug","bot queue","bot memory","bot remote","bot idle","bot cooldown","bot channels","bot users","bot dm","bot dm status","bot dm debug","bot dm pool","bot dm users","bot dm favorites","bot storage","bot history","bot autochannel","bot time","bot clock status","bot contacts","bot favorites","bot dm presence","bot dm mode","bot dm probe"};
     for(auto s:reads)if(!strcmp(cmd,s))return 1;
-    if(remoteIndexed(cmd,"bot channels",40)||remoteIndexed(cmd,"bot users",32)||remoteIndexed(cmd,"bot dm users",32)||remoteIndexed(cmd,"bot seen",32)||remoteIndexed(cmd,"bot slot",40))return 1;
-    const char* writes[]={"bot on","bot off","bot dm sync","bot dm policy open","bot dm policy approval","bot dm policy closed","bot dm capture on","bot dm replay off","bot names on","bot names off","bot ble on","bot ble off","bot autochannel on","bot autochannel off"};
+    if(remoteIndexed(cmd,"bot contacts",1000)||remoteIndexed(cmd,"bot favorites",1000)||remoteIndexed(cmd,"bot channels",40)||remoteIndexed(cmd,"bot users",32)||remoteIndexed(cmd,"bot dm users",32)||remoteIndexed(cmd,"bot seen",32)||remoteIndexed(cmd,"bot slot",40))return 1;
+    const char* writes[]={"bot on","bot off","bot dm sync","bot dm policy open","bot dm policy approval","bot dm policy closed","bot dm capture on","bot dm replay off","bot names on","bot names off","bot ble on","bot ble off","bot autochannel on","bot autochannel off","bot dm probe on","bot dm probe off","bot dm mode adaptive"};
     for(auto s:writes)if(!strcmp(cmd,s))return 2;
-    if(remoteIndexed(cmd,"bot idle",86401)||remoteIndexed(cmd,"bot cooldown",86401)||remoteIndexed(cmd,"bot history default",11)||remoteIndexed(cmd,"bot history max",11))return 2;
+    if(remoteIndexed(cmd,"bot dm observe",301)||remoteIndexed(cmd,"bot dm fresh",1801)||remoteIndexed(cmd,"bot dm probegap",3601)||remoteIndexed(cmd,"bot dm idle",86401)||remoteIndexed(cmd,"bot dm batch",4)||remoteIndexed(cmd,"bot idle",86401)||remoteIndexed(cmd,"bot cooldown",86401)||remoteIndexed(cmd,"bot history default",11)||remoteIndexed(cmd,"bot history max",11))return 2;
+    char verb[16]{},channel[32]{},arg[65]{},extra;uint8_t key[32];
+    int fields=sscanf(cmd,"bot %15s %31s %64s %c",verb,channel,arg,&extra);
+    if(fields==2&&(!strcmp(verb,"slot")||!strcmp(verb,"channel")))return 1;
+    if(!strncmp(cmd,"bot favorite ",13)){char name[65],mode[8],tail;if(sscanf(cmd+13,"%64s %7s %c",name,mode,&tail)==2&&(!strcmp(mode,"on")||!strcmp(mode,"off")))return 2;}
+    if(fields==3){
+      if(!strcmp(verb,"favorite")&&(!strcmp(arg,"on")||!strcmp(arg,"off")))return 2;
+      if(!strcmp(verb,"archive")&&(!strcmp(arg,"on")||!strcmp(arg,"off")))return 2;
+      if(!strcmp(verb,"channel")&&(!strcmp(arg,"favorites")||!strcmp(arg,"whitelist")||!strcmp(arg,"explicit")))return 2;
+      if((!strcmp(verb,"grant")||!strcmp(verb,"revoke")))return 2;
+    }
+    if(!strncmp(cmd,"bot dm grant ",13)&&cmd[13]&&!strchr(cmd+13,' '))return 2;
+    if(!strncmp(cmd,"bot dm revoke ",14)&&cmd[14]&&!strchr(cmd+14,' '))return 2;
     return 0;
   }
   // Called only from the authenticated onCLICommandRecv callback, never from ordinary DMs.
@@ -342,11 +402,12 @@ public:
       if(prefs.putBytes("remoteStamp",&next,sizeof(next))!=sizeof(next)){strcpy(reply,"Error: remote write guard save failed");return true;}
       remoteStamp=next;
     }
-    return handleBotCLI(m,cmd,reply);
+    return handleBotCLI(m,cmd,reply,true);
   }
-  bool handleBotCLI(MyMesh& m,const char* command,char* reply){
+  bool handleBotCLI(MyMesh& m,const char* command,char* reply,bool remote=false){
     if(strncmp(command,"bot",3)|| (command[3] && command[3]!=' '))return false;
     if(!init()){strcpy(reply,"MeshBot config unavailable; disabled");return true;}
+    recovery.sync(m);syncPolicy(m,true);if(!ready){strcpy(reply,"MeshBot config unavailable; disabled");return true;}
     if(!strcmp(command,"bot time")||!strcmp(command,"bot clock status")){clockReport(m,reply);return true;}
     if(!strncmp(command,"bot time ",9)){uint32_t t=0;if(!parseUTC(command+9,t)){strcpy(reply,"Usage: bot time UNIX_EPOCH (UTC, 2020-2099)");return true;}setClock(m,t,reply);return true;}
     if(!strcmp(command,"bot clock sync")){strcpy(reply,"Local: bot time UNIX_EPOCH; remote: bot clock sync");return true;}
@@ -365,7 +426,9 @@ public:
     if(!strcmp(command,"bot autochannel on")||!strcmp(command,"bot autochannel off")){uint8_t x=!strcmp(command,"bot autochannel on");if(prefs.putBytes("autoChan",&x,1)!=1){strcpy(reply,"Save failed");return true;}autoChannel=x;strcpy(reply,"OK");return true;}
     if(!strcmp(command,"bot history")){snprintf(reply,150,"History default %u; max %u; hard max 10",historyDefault,historyMax);return true;}
     if(!strncmp(command,"bot history ",12)){char kind[16],tail;int n=0;if(sscanf(command+12,"%15s %d %c",kind,&n,&tail)!=2||n<1||n>PAGE||(strcmp(kind,"default")&&strcmp(kind,"max"))){strcpy(reply,"Use bot history default/max 1-10");return true;}uint8_t x=n;if(!strcmp(kind,"default")){if(n>historyMax){strcpy(reply,"Default exceeds max");return true;}if(prefs.putBytes("histDefault",&x,1)!=1){strcpy(reply,"Save failed");return true;}historyDefault=x;}else{if(prefs.putBytes("histMax",&x,1)!=1){strcpy(reply,"Save failed");return true;}historyMax=x;if(historyDefault>historyMax)historyDefault=historyMax;}strcpy(reply,"OK");return true;}
-    if(recovery.local(m,command,reply))return true;
+    if(contactCLI(m,command,reply))return true;
+    char normalized[100];if(!strncmp(command,"bot dm grant ",13)||!strncmp(command,"bot dm revoke ",14)){bool grant=command[7]=='g';const char* arg=command+(grant?13:14);uint8_t k[32];if(!parseKey(arg,k)){auto* c=contactByName(m,arg);if(!c){strcpy(reply,"Unknown/ambiguous contact; use full key");return true;}char hex[65];for(int i=0;i<32;i++)snprintf(hex+i*2,3,"%02x",c->id.pub_key[i]);snprintf(normalized,sizeof(normalized),"bot dm %s %s",grant?"grant":"revoke",hex);command=normalized;}}
+    if(recovery.local(m,command,reply)){syncPolicy(m,true);return true;}
     char verb[16]{}, arg[65]{}, extra; int c=-1;
     if(!strcmp(command,"bot debug")){snprintf(reply,150,"adv %lu known %lu name %lu dm %lu cmd %lu deny %lu drop %lu stored %lu notice %lu tx %lu ack %lu timeout %lu missing %lu fail %lu",(unsigned long)adverts,(unsigned long)recognized,(unsigned long)nameHits,(unsigned long)dms,(unsigned long)commands,(unsigned long)denied,(unsigned long)dropped,(unsigned long)archived,(unsigned long)notices,(unsigned long)tx,(unsigned long)acks,(unsigned long)timeouts,(unsigned long)noContact,(unsigned long)sendFail);return true;}
     if(!strcmp(command,"bot queue")){snprintf(reply,150,"job %s; %s; pos %d/%d; user %d; BLE TX %s; gate RF %d BLE %d; idle %lus; names %s",job.active?"active":"idle",job.waiting?"ACK wait":"not waiting",job.pos,job.count,job.user,allowBLE?"ON":"OFF",rfBlocked,bleBlocked,(unsigned long)(idleMs/1000),cfg.names?"ON":"OFF");return true;}
@@ -380,23 +443,35 @@ public:
     }
     if(!strcmp(command,"bot users")||!strncmp(command,"bot users ",10)){
       int start=0;if(command[9]&&(sscanf(command+10,"%d %c",&start,&extra)!=1||start<0||start>=USERS)){strcpy(reply,"Usage: bot users [start user 0-31]");return true;}
-      size_t used=0;reply[0]=0;int i=start;for(;i<USERS;i++){if(!cfg.users[i].access)continue;ContactInfo* p=m.lookupContactByPubKey(cfg.users[i].key,32);char item[48];snprintf(item,sizeof(item),"%d:%.22s %s; ",i,p?p->name:"not in contacts",cfg.users[i].notify?"sub":"grant");size_t n=strlen(item);if(used+n>120)break;memcpy(reply+used,item,n+1);used+=n;}if(!used){strcpy(reply,"No granted users in range");used=strlen(reply);}if(i<USERS)snprintf(reply+used,150-used,"next: bot users %d",i);return true;
+      size_t used=0;reply[0]=0;int i=start;for(;i<USERS;i++){if(!effective(i))continue;ContactInfo* p=m.lookupContactByPubKey(cfg.users[i].key,32);char item[48];snprintf(item,sizeof(item),"%d:%.22s %s; ",i,p?p->name:"not in contacts",cfg.users[i].notify?"sub":"grant");size_t n=strlen(item);if(used+n>120)break;memcpy(reply+used,item,n+1);used+=n;}if(!used){strcpy(reply,"No granted users in range");used=strlen(reply);}if(i<USERS)snprintf(reply+used,150-used,"next: bot users %d",i);return true;
     }
-    if(!strncmp(command,"bot seen ",9)){int u=-1;if(sscanf(command+9,"%d %c",&u,&extra)!=1||u<0||u>=USERS||!cfg.users[u].access){strcpy(reply,"Unknown user; use bot users");return true;}loadCursor(m,u);State& st=state[u];uint32_t pending=0;for(int i=0;i<CH;i++)if(access(m,u,i)&&st.from[i]&&st.to[i]>=st.from[i]){uint32_t lo=st.from[i]>oldest(i)?st.from[i]:oldest(i);if(st.to[i]>=lo)pending+=st.to[i]-lo+1;}if(st.seen)snprintf(reply,150,"User %d seen %lus ago; sub %s; backlog %lu; notice %s",u,(unsigned long)((millis()-st.last)/1000),cfg.users[u].notify?"ON":"OFF",(unsigned long)pending,st.pendingNotice?"pending":"none");else snprintf(reply,150,"User %d not seen since boot; sub %s",u,cfg.users[u].notify?"ON":"OFF");return true;}
-    if(!strcmp(command,"bot")||!strcmp(command,"bot status")){int ch=0,u=0;for(int i=0;i<CH;i++)ch+=allowedChannel(m,i);for(int i=0;i<USERS;i++)u+=cfg.users[i].access!=0;snprintf(reply,150,"MeshBot v0.3.6 %s; %d/40 archives; %d/32 users; errors %lu; cap 100/slot",cfg.enabled?"ON":"OFF",ch,u,(unsigned long)errors);return true;}
+    if(!strncmp(command,"bot seen ",9)){int u=-1;if(sscanf(command+9,"%d %c",&u,&extra)!=1||u<0||u>=USERS||!effective(u)){strcpy(reply,"Unknown user; use bot users");return true;}loadCursor(m,u);State& st=state[u];uint32_t pending=0;for(int i=0;i<CH;i++)if(access(m,u,i)&&st.from[i]&&st.to[i]>=st.from[i]){uint32_t lo=st.from[i]>oldest(i)?st.from[i]:oldest(i);if(st.to[i]>=lo)pending+=st.to[i]-lo+1;}if(st.seen)snprintf(reply,150,"User %d seen %lus ago; sub %s; backlog %lu; notice %s",u,(unsigned long)((millis()-st.last)/1000),cfg.users[u].notify?"ON":"OFF",(unsigned long)pending,st.pendingNotice?"pending":"none");else snprintf(reply,150,"User %d not seen since boot; sub %s",u,cfg.users[u].notify?"ON":"OFF");return true;}
+    if(!strcmp(command,"bot")||!strcmp(command,"bot status")){int ch=0,u=0;for(int i=0;i<CH;i++)ch+=allowedChannel(m,i);for(int i=0;i<USERS;i++)u+=effective(i)!=0;snprintf(reply,150,"MeshBot v0.3.8 %s; %d/40 archives; %d/32 users; errors %lu; cap 100/slot",cfg.enabled?"ON":"OFF",ch,u,(unsigned long)errors);return true;}
     if(!strcmp(command,"bot on")||!strcmp(command,"bot off")||!strcmp(command,"bot names on")||!strcmp(command,"bot names off")){
       if(!strcmp(command,"bot on"))cfg.enabled=1;else if(!strcmp(command,"bot off")){cfg.enabled=0;job.active=false;for(int i=0;i<USERS;i++){state[i]=State{};cursorLoaded[i]=cursorRestored[i]=false;}}else cfg.names=!strcmp(command,"bot names on");strcpy(reply,save()?"OK":"Save failed; disabled");return true;}
     char token[32]{}; int fields=sscanf(command,"bot %15s %31s %64s %c",verb,token,arg,&extra);c=resolveSlot(m,token);
     if(fields>=2&&slotOK(c)){
+      if(!strcmp(verb,"channel")){
+        const char* mode=policyBound(c)?(policies[c].mode==1?"favorites":"whitelist"):"explicit";
+        if(fields==2){snprintf(reply,150,"Slot %d policy %s; archive %s; individual grants retained",c,mode,allowedChannel(m,c)?"ON":"OFF");return true;}
+        if(fields!=3||(strcmp(arg,"explicit")&&strcmp(arg,"favorites")&&strcmp(arg,"whitelist"))){strcpy(reply,"Use bot channel <name/slot> explicit/favorites/whitelist");return true;}
+        if(strcmp(arg,"explicit")&&!allowedChannel(m,c)){strcpy(reply,"Enable archive first");return true;}
+        Policy old=policies[c];policies[c]=Policy{};if(strcmp(arg,"explicit")){policies[c].mode=!strcmp(arg,"favorites")?1:2;memcpy(policies[c].key,cfg.ch[c].key,16);}
+        if(prefs.putBytes("chanPolicy",policies,sizeof(policies))!=sizeof(policies)){policies[c]=old;strcpy(reply,"Save failed; policy unchanged");return true;}
+        job.active=false;syncPolicy(m,true);strcpy(reply,ready?"OK":"Policy saved; ACL save failed; disabled");return true;
+      }
       if(!strcmp(verb,"slot")){ChannelDetails d;m.getChannel(c,d);scan(c);snprintf(reply,150,"Slot %d %s; archive %s; last ID %lu",c,d.name,allowedChannel(m,c)?"ON":"OFF",(unsigned long)latest[c]);return true;}
       if(fields==2&&!strcmp(verb,"erase")){
         char p[16];fileName(c,p);if(SPIFFS.exists(p)&&!SPIFFS.remove(p)){strcpy(reply,"Erase failed");return true;}scanned[c]=false;latest[c]=0;resetSlot(m,c);job.active=false;strcpy(reply,"Archive erased");return true;}
       if(fields==3&&!strcmp(verb,"archive")&&(!strcmp(arg,"on")||!strcmp(arg,"off"))){
-        if(!strcmp(arg,"off")){cfg.ch[c].enabled=0;resetSlot(m,c);job.active=false;strcpy(reply,save()?"OK":"Save failed; disabled");return true;}
+        if(!strcmp(arg,"off")){cfg.ch[c].enabled=0;resetSlot(m,c);job.active=false;bool ok=save();if(ok)syncPolicy(m,true);strcpy(reply,ok&&ready?"OK":"Save failed; disabled");return true;}
         uint8_t k[16];if(!fingerprint(m,c,k)){strcpy(reply,"Configure channel first");return true;}
-        if(memcmp(k,cfg.ch[c].key,16)){char p[16];fileName(c,p);if(SPIFFS.exists(p)&&!SPIFFS.remove(p)){strcpy(reply,"Cannot erase old archive");return true;}for(int u=0;u<USERS;u++){cfg.users[u].access&=~channelBit(c);cfg.users[u].notify&=~channelBit(c);}memcpy(cfg.ch[c].key,k,16);scanned[c]=false;latest[c]=0;resetSlot(m,c);}
-        cfg.ch[c].enabled=1;job.active=false;strcpy(reply,save()?"OK":"Save failed; disabled");return true;}
-      if(fields==3&&(!strcmp(verb,"grant")||!strcmp(verb,"revoke"))){uint8_t k[32];if(!parseKey(arg,k)){strcpy(reply,"Need 64 hex public key");return true;}int u=userFor(k);bool grant=!strcmp(verb,"grant");if(grant&&!allowedChannel(m,c)){strcpy(reply,"Enable archive first");return true;}if(u<0&&grant){for(int i=0;i<USERS;i++)if(!cfg.users[i].access){u=i;cfg.users[i]=User{};state[i]=State{};cursorLoaded[i]=true;cursorRestored[i]=false;memcpy(cfg.users[i].key,k,32);break;}}if(u<0){strcpy(reply,"User missing or table full");return true;}loadCursor(m,u);if(grant)cfg.users[u].access|=channelBit(c);else{cfg.users[u].access&=~channelBit(c);cfg.users[u].notify&=~channelBit(c);state[u].base[c]=state[u].from[c]=state[u].to[c]=0;}if(job.active&&job.user==u)job.active=false;bool ok=save();if(ok)saveCursor(m,u);strcpy(reply,ok?"OK":"Save failed; disabled");return true;}
+        if(memcmp(k,cfg.ch[c].key,16)){char p[16];fileName(c,p);uint8_t blank[16]{};
+          if(remote&&(memcmp(cfg.ch[c].key,blank,16)||SPIFFS.exists(p)||policies[c].mode)){strcpy(reply,"Key changed; re-enable locally");return true;}
+          if(policies[c].mode){Policy old=policies[c];policies[c]=Policy{};if(prefs.putBytes("chanPolicy",policies,sizeof(policies))!=sizeof(policies)){policies[c]=old;strcpy(reply,"Cannot clear old policy");return true;}}
+          if(SPIFFS.exists(p)&&!SPIFFS.remove(p)){strcpy(reply,"Cannot erase old archive");return true;}for(int u=0;u<USERS;u++){cfg.users[u].access&=~channelBit(c);cfg.users[u].notify&=~channelBit(c);}memcpy(cfg.ch[c].key,k,16);scanned[c]=false;latest[c]=0;resetSlot(m,c);}
+        cfg.ch[c].enabled=1;job.active=false;bool ok=save();if(ok)syncPolicy(m,true);strcpy(reply,ok&&ready?"OK":"Save failed; disabled");return true;}
+      if(fields==3&&(!strcmp(verb,"grant")||!strcmp(verb,"revoke"))){uint8_t k[32];if(!parseKey(arg,k)){auto* p=contactByName(m,arg);if(!p){strcpy(reply,"Unknown/ambiguous contact; use full key");return true;}memcpy(k,p->id.pub_key,32);}int u=userFor(k);bool grant=!strcmp(verb,"grant");if(grant&&!allowedChannel(m,c)){strcpy(reply,"Enable archive first");return true;}if(u<0&&grant){for(int i=0;i<USERS;i++)if(!occupied(i)){u=i;cfg.users[i]=User{};state[i]=State{};cursorLoaded[i]=true;cursorRestored[i]=false;memcpy(cfg.users[i].key,k,32);break;}}if(u<0){strcpy(reply,"User missing or table full");return true;}loadCursor(m,u);if(grant)cfg.users[u].access|=channelBit(c);else{cfg.users[u].access&=~channelBit(c);if(!(autoAccess[u]&channelBit(c))){cfg.users[u].notify&=~channelBit(c);state[u].base[c]=state[u].from[c]=state[u].to[c]=0;}}if(job.active&&job.user==u)job.active=false;bool ok=save();if(ok)saveCursor(m,u);strcpy(reply,ok?(!grant&&(autoAccess[u]&channelBit(c))?"Manual grant removed; channel policy still permits access":"OK"):"Save failed; disabled");return true;}
     }
     strcpy(reply,"bot status/debug/queue/channels/users/seen/idle/cooldown/ble; slot/ archive/grant/revoke/erase <channel>; bot names on/off");return true;
   }

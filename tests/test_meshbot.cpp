@@ -12,7 +12,7 @@
 #define MSG_SEND_FAILED 0
 #define ADV_TYPE_CHAT 1
 uint32_t clock_ms=1000; uint32_t millis(){return clock_ms;}
-namespace mesh { struct Packet { uint8_t header=8; uint16_t payload_len=20; uint8_t payload[MAX_PACKET_PAYLOAD]{}; int getPayloadType()const{return 2;} int getPayloadVer()const{return 0;} bool hasTransportCodes()const{return false;} }; struct Utils {static void sha256(uint8_t* out,int n,const uint8_t* in,int size){for(int i=0;i<n;i++)out[i]=in[i%size]^0xa5;}}; }
+namespace mesh { struct Packet { uint8_t header=8; uint16_t payload_len=20; uint8_t payload[MAX_PACKET_PAYLOAD]{}; int getPayloadType()const{return 2;} int getPayloadVer()const{return 0;} bool flood=false; bool isRouteFlood()const{return flood;} bool hasTransportCodes()const{return false;} }; struct Utils {static void sha256(uint8_t* out,int n,const uint8_t* in,int size){for(int i=0;i<n;i++)out[i]=in[i%size]^0xa5;}}; }
 struct ContactInfo {struct {uint8_t pub_key[32];} id{};char name[32]{};uint8_t type=ADV_TYPE_CHAT,flags=0;bool isFav()const{return flags&1;} bool isRemoteCLIAllowed()const{return flags&16;}};
 struct ChannelDetails {struct {uint8_t secret[32];} channel{};char name[32]{};};
 class MyMesh {public:
@@ -22,6 +22,8 @@ class MyMesh {public:
  void meshbotSetUTC(uint32_t t){testUTC=t;}
  void meshbotRandom(uint8_t* b,size_t n){for(size_t i=0;i<n;i++)b[i]=++nonceSeq;}
  void meshbotSaveChannels(){}
+ void meshbotSaveContacts(){}
+ uint32_t lastProbeTag=0; int probes=0; bool meshbotProbe(ContactInfo&,uint32_t& tag,uint32_t& timeout){tag=++seq;lastProbeTag=tag;timeout=30000;probes++;return true;}
  bool setChannel(int c,const ChannelDetails& d){if(c<0||c>=40)return false;channels[c]=d;return true;}
  bool getChannel(int c,ChannelDetails& d){if(c<0||c>=40)return false;d=channels[c];return true;}
  struct Iterator {int i=0;bool hasNext(const MyMesh* m,ContactInfo& c){if(i>=2)return false;c=m->users[i++];return true;}};
@@ -37,6 +39,7 @@ int main(){
  memset(m.users[0].id.pub_key,0x12,32);strcpy(m.users[0].name,"Alice");memset(m.users[1].id.pub_key,0x34,32);strcpy(m.users[1].name,"Bob");
  MeshBot b;char reply[166]; auto runCLI=[&](const char* cmd){assert(b.handleBotCLI(m,cmd,reply));};
  auto key=std::string(64,'0');for(int i=0;i<64;i+=2){key[i]='1';key[i+1]='2';}
+ runCLI("bot dm mode legacy");assert(!strcmp(reply,"OK"));
  runCLI("bot archive 2 on");assert(!strcmp(reply,"OK"));runCLI(("bot grant 2 "+key).c_str());assert(!strcmp(reply,"OK"));runCLI("bot on");assert(!strcmp(reply,"OK"));
  auto tick=[&](MeshBot& bot){clock_ms+=10000;bot.loop(m,[]{return 1790000000u;},false);};
  auto ack=[&](MeshBot& bot){uint32_t a=m.seq;assert(bot.ack(m,(uint8_t*)&a)==&m.users[0]);};
@@ -54,7 +57,7 @@ int main(){
  // Key change disables retrieval until explicitly re-enabled and authorized again.
  m.channels[2].channel.secret[0]=7;clock_ms+=20000;assert(c.dm(m,m.users[0],"LAST Family 1"));tick(c);assert(m.sent.back().find("not authorized")!=std::string::npos);ack(c);
  // v0.2 diagnostics and open PING (only, no archive disclosure).
- clock_ms+=31000;assert(c.dm(m,m.users[1],"PING"));tick(c);assert(m.sent.back()=="MeshBot v0.3.6 online.");uint32_t probe=m.seq;assert(c.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ clock_ms+=31000;assert(c.dm(m,m.users[1],"PING"));tick(c);assert(m.sent.back()=="MeshBot v0.3.8 online.");uint32_t probe=m.seq;assert(c.ack(m,(uint8_t*)&probe)==&m.users[1]);
  assert(!c.dm(m,m.users[1],"LAST Family 1"));
  assert(c.handleBotCLI(m,"bot debug",reply));assert(strstr(reply,"adv 1")&&strstr(reply,"known 1"));
  assert(c.handleBotCLI(m,"bot channels",reply));assert(strstr(reply,"2:off Family"));
@@ -116,7 +119,7 @@ int main(){
  assert(remote.handleRemoteCLI(m,m.users[0],"bot status",utc,utc,reply)&&strstr(reply,"locally"));
  assert(remote.handleBotCLI(m,"bot remote on",reply)&&!strcmp(reply,"OK"));
  assert(remote.handleRemoteCLI(m,m.users[1],"bot status",utc,utc,reply)&&!reply[0]);
- assert(remote.handleRemoteCLI(m,m.users[0],"  AB| bot status",utc,utc,reply)&&!strncmp(reply,"AB|MeshBot v0.3.6",16));
+ assert(remote.handleRemoteCLI(m,m.users[0],"  AB| bot status",utc,utc,reply)&&!strncmp(reply,"AB|MeshBot v0.3.8",16));
  assert(!remote.handleRemoteCLI(m,m.users[0],"get name",utc,utc,reply));
  assert(remote.handleRemoteCLI(m,m.users[0],"bot dm replay on",utc,utc,reply)&&strstr(reply,"local bot CLI only"));
  assert(remote.handleRemoteCLI(m,m.users[0],"bot dm capture off",utc,utc,reply)&&strstr(reply,"local bot CLI only"));
@@ -189,6 +192,55 @@ int main(){
  DMRecovery corrupt;corrupt.sync(m,true);assert(corrupt.local(m,"bot dm pool",out)&&strstr(out,"Pool 1/64"));assert(corrupt.storageStatus(out)&&strstr(out,"storage errors 1"));assert(!SPIFFS.exists("/mbdm00.dat"));
  assert(corrupt.local(m,"bot dm replay on",out));int attempts=0;auto transmit=[&](uint8_t,const uint8_t*,uint16_t){attempts++;return true;};
  for(int i=0;i<4;i++){DMRecovery again;again.sync(m,true);again.heard(m.users[0].id.pub_key,true,1000);clock_ms+=6000;again.tick(false,transmit);}assert(attempts==3);
+ // v0.3.7 private policy overlay, authenticated remote writes and key isolation.
+ MeshBot family; m.users[0].flags=16; m.users[1].type=ADV_TYPE_CHAT; m.users[1].flags=1;
+ strcpy(m.channels[1].name,"PrivateFamily");m.channels[1].channel.secret[0]=0xA7;
+ assert(family.handleBotCLI(m,"bot remote on",reply)&&!strcmp(reply,"OK"));
+ const uint32_t t=1790002000;
+ assert(family.handleRemoteCLI(m,m.users[1],"bot archive PrivateFamily on",t,t,reply)&&!reply[0]);
+ assert(family.handleRemoteCLI(m,m.users[0],"bot archive PrivateFamily on",t,t,reply)&&!strcmp(reply,"OK"));
+ assert(family.handleRemoteCLI(m,m.users[0],"bot channel PrivateFamily favorites",t+1,t+1,reply)&&!strcmp(reply,"OK"));
+ assert(family.handleRemoteCLI(m,m.users[0],"bot channel PrivateFamily whitelist",t+1,t+1,reply)&&strstr(reply,"duplicate"));
+ assert(family.handleRemoteCLI(m,m.users[0],"bot channel PrivateFamily",t,t,reply)&&strstr(reply,"policy favorites"));
+ family.channel(m,1,t,t,"Alice: private message");
+ clock_ms+=31000;assert(family.dm(m,m.users[1],"SUBSCRIBE PrivateFamily"));tick(family);assert(m.sent.back().find("Subscribed to PrivateFamily")!=std::string::npos);probe=m.seq;assert(family.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ MeshBot familyRestart;assert(familyRestart.handleBotCLI(m,"bot channel PrivateFamily",reply)&&strstr(reply,"policy favorites"));
+ clock_ms+=31000;assert(familyRestart.dm(m,m.users[1],"LAST PrivateFamily 1"));tick(familyRestart);assert(m.sent.back().find("private message")!=std::string::npos);probe=m.seq;assert(familyRestart.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ // Cancel pending private delivery when a Favorite is unstarred, even before the sync interval.
+ clock_ms+=31000;assert(familyRestart.dm(m,m.users[1],"LAST PrivateFamily 1"));size_t sentBefore=m.sent.size();m.users[1].flags=0;tick(familyRestart);assert(m.sent.size()==sentBefore);
+ // Unstarred administrator lacks private access until explicitly granted, despite admin authority.
+ clock_ms+=31000;assert(familyRestart.dm(m,m.users[0],"LAST PrivateFamily 1"));tick(familyRestart);assert(m.sent.back().find("not authorized")!=std::string::npos);ack(familyRestart);
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],("bot grant PrivateFamily "+key).c_str(),t+2,t+2,reply)&&!strcmp(reply,"OK"));
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],"bot channel PrivateFamily explicit",t+3,t+3,reply)&&!strcmp(reply,"OK"));
+ clock_ms+=31000;assert(familyRestart.dm(m,m.users[0],"LAST PrivateFamily 1"));tick(familyRestart);assert(m.sent.back().find("private message")!=std::string::npos);ack(familyRestart);
+ // Restore Bob's exact key for explicit DM priority grant (0x34 repeated).
+ std::string bobKey;for(int j=0;j<32;j++)bobKey+="34";
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],("bot dm grant "+bobKey).c_str(),t+5,t+5,reply)&&!strcmp(reply,"OK"));
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],"bot channel PrivateFamily whitelist",t+6,t+6,reply)&&!strcmp(reply,"OK"));
+ clock_ms+=31000;assert(familyRestart.dm(m,m.users[1],"LAST PrivateFamily 1"));tick(familyRestart);assert(m.sent.back().find("private message")!=std::string::npos);probe=m.seq;assert(familyRestart.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],("bot dm revoke "+bobKey).c_str(),t+7,t+7,reply)&&!strcmp(reply,"OK"));
+ m.channels[1].channel.secret[0]=0xA8;
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],"bot archive PrivateFamily on",t+8,t+8,reply)&&strstr(reply,"locally"));assert(SPIFFS.exists("/mb01.dat"));
+ assert(familyRestart.handleBotCLI(m,"bot archive PrivateFamily on",reply)&&!strcmp(reply,"OK"));
+ assert(familyRestart.handleBotCLI(m,"bot channel PrivateFamily",reply)&&strstr(reply,"policy explicit"));assert(!SPIFFS.exists("/mb01.dat"));
+ assert(familyRestart.handleRemoteCLI(m,m.users[0],"bot erase PrivateFamily",t+9,t+9,reply)&&strstr(reply,"local bot CLI only"));
+ // Adaptive mode: stage without flash, lower priority after positive reachability; retain floods.
+ DMRecovery adaptive;adaptive.sync(m,true);assert(adaptive.local(m,"bot dm mode adaptive",out));assert(adaptive.local(m,"bot dm capture off",out));assert(adaptive.local(m,"bot dm capture on",out));
+ assert(adaptive.local(m,("bot dm grant "+key).c_str(),out));assert(adaptive.local(m,"bot dm observe 30",out));assert(adaptive.local(m,"bot dm fresh 60",out));assert(adaptive.local(m,"bot dm probegap 60",out));
+ assert(adaptive.command(m.users[0],"CHECK",out,true));assert(adaptive.presenceTick(m,false));uint32_t tag=m.lastProbeTag;assert(!adaptive.probeResponse(m.users[1].id.pub_key,(uint8_t*)&tag,4));assert(adaptive.probeResponse(m.users[0].id.pub_key,(uint8_t*)&tag,4));
+ pkt.payload[0]=0x12;pkt.payload[1]=0x34;pkt.payload[4]=88;pkt.flood=false;adaptive.capture(pkt,0x99,m.testUTC);assert(!SPIFFS.exists("/mbdm00.dat"));clock_ms+=31000;adaptive.presenceTick(m,false);assert(adaptive.local(m,"bot dm presence",out)&&strstr(out,"low-drop 1"));
+ pkt.flood=true;adaptive.capture(pkt,0x99,m.testUTC);clock_ms+=31000;adaptive.presenceTick(m,false);assert(m.probes==2);tag=m.lastProbeTag;assert(adaptive.probeResponse(m.users[0].id.pub_key,(uint8_t*)&tag,4));adaptive.presenceTick(m,false);assert(SPIFFS.exists("/mbdm00.dat"));
+ assert(adaptive.local(m,"bot dm presence",out)&&strstr(out,"flash 1"));
+ assert(familyRestart.handleBotCLI(m,"bot favorite Bob on",reply)&&!strcmp(reply,"Favorite updated")&&m.users[1].isFav());assert(familyRestart.handleBotCLI(m,"bot favorite Bob off",reply)&&!m.users[1].isFav());
+ // Confirm timeout is not a delivery assertion, and passive fallback persists candidate.
+ clock_ms+=61000;pkt.payload[4]=89;pkt.flood=false;adaptive.capture(pkt,0x99,m.testUTC);clock_ms+=31000;assert(adaptive.presenceTick(m,false));clock_ms+=33000;adaptive.presenceTick(m,false);assert(adaptive.local(m,"bot dm presence",out)&&strstr(out,"timeout 1")&&strstr(out,"flash 2"));
+ // A freshly restarted instance uses passive mode until explicit CHECK again.
+ DMRecovery passive;passive.sync(m,true);int probeBefore=m.probes;pkt.payload[4]=90;passive.capture(pkt,0x99,m.testUTC);clock_ms+=31000;passive.presenceTick(m,false);assert(m.probes==probeBefore);assert(passive.local(m,"bot dm presence",out)&&strstr(out,"flash 1"));
+ // First public hashtag subscription enrolls an unregistered known companion in open mode.
+ MeshBot simple;assert(simple.handleBotCLI(m,"bot dm policy open",reply));assert(simple.handleBotCLI(m,"bot autochannel on",reply));clock_ms+=31000;assert(simple.dm(m,m.users[1],"SUBSCRIBE #newuser"));tick(simple);assert(m.sent.back().find("Subscribed to #newuser")!=std::string::npos);
+ puts("PASS: timeout retention, passive restart fallback, one-command hashtag subscription");
+ puts("PASS: adaptive staging, keyed tagged response, demand probe, low-suspicion discard, flood retention, Favorite mutation");
+ puts("PASS: private channel policy persistence, Favorite revocation, priority whitelist, manual ACL preservation, remote grants, and key-change safety");
  puts("PASS: dynamic hashtag creation, protected private channel, vacant slot allocation, 10-message retrieval, catch-up cursor after reboot, STOP, persistent retrieval limits, flash packet corruption isolation");
  puts("PASS: named subscription replies, duplicate/space fallback, bounded multi-channel notice and paginated status");
  puts("PASS: remote CLI dual authentication, local enable gate, prefix, fail-closed allowlist, clock freshness, persistent anti-replay watermark");

@@ -9,6 +9,23 @@ class DMRecovery {
   struct Entry { uint32_t seq, at, utc, burst; uint16_t len; uint8_t header, attempts, owner; uint8_t payload[MAX_PACKET_PAYLOAD]; };
   struct Runtime { bool seen, pending, announced, approvedNotice, summary, localSeen; uint32_t last, next, lastBurst, firstUTC, lastUTC, lastLocal; uint8_t budget, batchCount; } rt[N]{};
   Entry pool[POOL]{};
+  // Staging shares existing slots: no second ciphertext pool or disk schema change.
+  bool staged[POOL]{}, flooded[POOL]{};
+  struct Presence {uint32_t heardAt, reachableAt, lastProbe; bool confirmed, requested, opted, probed, heard, failed;};
+  Presence presence[N]{};
+  bool adaptive=true, probes=true;
+  uint32_t observation=120000, freshness=180000, probeGap=900000, dmIdle=1800000;
+  uint8_t batch=2;
+  int pendingProbe=-1; uint32_t probeTag=0,probeDeadline=0,probeTimes[10]{}; uint8_t probeCount=0,probeHead=0;
+  unsigned stagedCount=0,promoted=0,lowDiscard=0,probeSent=0,probeOK=0,probeTimeout=0;
+  bool saveOptions(){uint32_t v[6]={adaptive,probes,observation,freshness,probeGap,dmIdle};return store.putBytes("adaptive38",v,sizeof(v))==sizeof(v)&&store.putBytes("batch38",&batch,1)==1;}
+  void loadOptions(){uint32_t v[6];if(store.getBytesLength("adaptive38")==sizeof(v)&&store.getBytes("adaptive38",v,sizeof(v))==sizeof(v)){adaptive=v[0];probes=v[1];if(v[2]>=30000&&v[2]<=300000)observation=v[2];if(v[3]>=60000&&v[3]<=1800000)freshness=v[3];if(v[4]>=60000&&v[4]<=3600000)probeGap=v[4];if(v[5]>=60000&&v[5]<=86400000)dmIdle=v[5];}uint8_t b=0;if(store.getBytesLength("batch38")==1&&store.getBytes("batch38",&b,1)==1&&b>=1&&b<=3)batch=b;}
+  bool fresh(int i,uint32_t now){return presence[i].confirmed&&now-presence[i].reachableAt<freshness;}
+  int stagedFor(int i){int n=0;for(int j=0;j<POOL;j++)n+=staged[j]&&pool[j].seq&&pool[j].owner==i;return n;}
+  bool hasFlood(int i){for(int j=0;j<POOL;j++)if(staged[j]&&pool[j].seq&&pool[j].owner==i&&flooded[j])return true;return false;}
+  void settle(int i,uint32_t now){int n=stagedFor(i);bool high=n>1||hasFlood(i);for(int j=0;j<POOL;j++)if(staged[j]&&pool[j].seq&&pool[j].owner==i&&now-pool[j].at>=observation){
+    if(!high&&fresh(i,now)&&!presence[i].failed){discard(j);lowDiscard++;}else{staged[j]=false;if(persist(j)){promoted++;}else pool[j].seq=0;}}}
+
   unsigned evicted=0, cacheFull=0;
   // Individually checksummed flash records; never persist the ephemeral owner index as identity.
   struct DiskEntry { uint32_t magic; uint8_t key[32]; Entry entry; uint32_t crc; };
@@ -18,8 +35,8 @@ class DMRecovery {
   bool persist(int j){char path[18];diskPath(j,path);auto& e=pool[j];if(!e.seq){if(!SPIFFS.exists(path)||SPIFFS.remove(path))return true;storageErrors++;return false;}
     DiskEntry d{};d.magic=0x4d424435;memcpy(d.key,cfg.u[e.owner].key,32);d.entry=e;d.entry.burst=0;d.crc=diskCRC(d);
     File f=SPIFFS.open(path,"w");if(!f){storageErrors++;return false;}bool ok=f.write((const uint8_t*)&d,sizeof(d))==sizeof(d);f.flush();f.close();if(!ok)storageErrors++;return ok;}
-  void discard(int j){pool[j].seq=0;persist(j);}
-  void clearUser(int i){for(int j=0;j<POOL;j++)if(pool[j].seq&&pool[j].owner==i)discard(j);rt[i]=Runtime{};}
+  void discard(int j){pool[j].seq=0;staged[j]=flooded[j]=false;persist(j);}
+  void clearUser(int i){for(int j=0;j<POOL;j++)if(pool[j].seq&&pool[j].owner==i)discard(j);rt[i]=Runtime{};presence[i]=Presence{};if(pendingProbe==i)pendingProbe=-1;}
   void restore(uint32_t utc){if(restored||utc<1577836800UL||!SPIFFS.totalBytes())return;
     // A backward RTC is not a reason to delete cached packets. Wait for time sync.
     for(int j=0;j<POOL;j++){char path[18];diskPath(j,path);if(!SPIFFS.exists(path))continue;File f=SPIFFS.open(path,"r");DiskEntry d{};bool ok=f&&f.read((uint8_t*)&d,sizeof(d))==sizeof(d)&&f.size()==sizeof(d);if(f)f.close();if(ok&&d.magic==0x4d424435&&diskCRC(d)==d.crc&&d.entry.utc>utc)return;}
@@ -42,7 +59,7 @@ class DMRecovery {
   static bool due(uint32_t now,uint32_t target){return (int32_t)(now-target)>=0;}
   static int digit(char x){if(x>='0'&&x<='9')return x-'0';if(x>='a'&&x<='f')return x-'a'+10;if(x>='A'&&x<='F')return x-'A'+10;return -1;}
   static bool keyParse(const char* s,uint8_t* k){if(strlen(s)!=64)return false;for(int i=0;i<32;i++){int a=digit(s[2*i]),b=digit(s[2*i+1]);if(a<0||b<0)return false;k[i]=(a<<4)|b;}return !emptyKey(k);}
-  bool init(){if(initialized)return good;initialized=true;if(!store.begin("meshbotdm03",false))return false;size_t n=store.getBytesLength("dm03");uint8_t f=1;if(store.getBytesLength("favorites")==1)store.getBytes("favorites",&f,1);favoritesEnabled=f!=0;if(!n){cfg.magic=MAGIC;cfg.next=1;cfg.capture=1;cfg.policy=0;good=true;return true;}good=n==sizeof(cfg)&&store.getBytes("dm03",&cfg,sizeof(cfg))==sizeof(cfg)&&cfg.magic==MAGIC;return good;}
+  bool init(){if(initialized)return good;initialized=true;if(!store.begin("meshbotdm03",false))return false;size_t n=store.getBytesLength("dm03");uint8_t f=1;if(store.getBytesLength("favorites")==1)store.getBytes("favorites",&f,1);favoritesEnabled=f!=0;loadOptions();if(!n){cfg.magic=MAGIC;cfg.next=1;cfg.capture=1;cfg.policy=0;good=true;return true;}good=n==sizeof(cfg)&&store.getBytes("dm03",&cfg,sizeof(cfg))==sizeof(cfg)&&cfg.magic==MAGIC;return good;}
   bool save(){Config durable=cfg;for(int i=0;i<N;i++)if(!durable.u[i].role)durable.u[i]=User{};if(store.putBytes("dm03",&durable,sizeof(durable))==sizeof(durable))return true;good=false;return false;}
   int find(const uint8_t* k){for(int i=0;i<N;i++)if(role(i)&&!memcmp(k,cfg.u[i].key,32))return i;return -1;}
   bool active(int i){return i>=0&&i<N&&role(i)>=2;}
@@ -52,12 +69,13 @@ class DMRecovery {
   uint32_t ttl(int i){return role(i)==3?7UL*86400000:86400000UL;}
   int maxAttempts(int i){return role(i)==3?3:2;}
   void prune(int i,uint32_t now){for(int j=0;j<POOL;j++){auto& e=pool[j];if(e.seq&&e.owner==i&&now-e.at>=ttl(i)){discard(j);expired++;}}}
-  bool eligible(int i){for(auto& e:pool)if(e.seq&&e.owner==i&&e.attempts<maxAttempts(i))return true;return false;}
-  void schedule(int i,uint32_t now){if(!rt[i].pending&&!rt[i].summary&&eligible(i)){rt[i].pending=true;rt[i].budget=3;rt[i].batchCount=0;rt[i].firstUTC=rt[i].lastUTC=0;rt[i].next=now+5000;rt[i].lastBurst=now;triggers++;}}
+  bool eligible(int i){for(auto& e:pool)if(e.seq&&e.owner==i&&!staged[&e-pool]&&e.attempts<maxAttempts(i))return true;return false;}
+  void schedule(int i,uint32_t now){if(!rt[i].pending&&!rt[i].summary&&eligible(i)){rt[i].pending=true;rt[i].budget=adaptive?batch:3;rt[i].batchCount=0;rt[i].firstUTC=rt[i].lastUTC=0;rt[i].next=now+5000;rt[i].lastBurst=now;triggers++;}}
   int requestIndex(uint32_t id){for(int i=0;i<N;i++)if(cfg.u[i].role==1&&cfg.u[i].request==id)return i;return -1;}
 public:
   bool enabled(){return init();}
   bool isAdmin(const uint8_t* k){return init()&&admin(k);}
+  bool manualPriority(const uint8_t* k){if(!init())return false;int i=find(k);return i>=0&&cfg.u[i].role==3;}
   int serviceRole(const uint8_t* k){return init()? (find(k)<0?0:role(find(k))):0;}
   bool storageStatus(char* out){snprintf(out,150,"DM flash %s; storage errors %u",restored?"ready":"waiting for clock/contact sync",storageErrors);return true;}
   void sync(MyMesh& m,bool force=false){
@@ -70,7 +88,7 @@ public:
     restore(m.meshbotUTC());
   }
   // Full-key station identity for registration/trigger; packet destination only one byte.
-  void heard(const uint8_t* k,bool local,uint32_t idle){if(!init())return;int i=find(k);if(!active(i))return;uint32_t now=millis();auto& r=rt[i];prune(i,now);bool returning=r.seen?now-r.last>=idle:false;if(!r.seen){for(auto& e:pool)if(e.seq&&e.owner==i&&now-e.at>=idle)returning=true;}if(local&&cfg.capture&&cfg.replay&&returning&&(!r.lastBurst||now-r.lastBurst>=idle))schedule(i,now);if(local){r.localSeen=true;r.lastLocal=now;}r.seen=true;r.last=now;}
+  void heard(const uint8_t* k,bool local,uint32_t idle){if(!init())return;int i=find(k);if(!active(i))return;uint32_t now=millis();if(adaptive)idle=dmIdle;presence[i].heard=true;presence[i].heardAt=now;auto& r=rt[i];prune(i,now);bool returning=r.seen?now-r.last>=idle:false;if(!r.seen){for(auto& e:pool)if(e.seq&&e.owner==i&&!staged[&e-pool]&&now-e.at>=idle)returning=true;}if(local&&cfg.capture&&cfg.replay&&returning&&(!r.lastBurst||now-r.lastBurst>=idle))schedule(i,now);if(local){r.localSeen=true;r.lastLocal=now;}r.seen=true;r.last=now;}
   void capture(const mesh::Packet& p,uint8_t self,uint32_t utc){
     if(!init()||!restored||utc<1577836800UL||!cfg.capture||p.getPayloadType()!=PAYLOAD_TYPE_TXT_MSG||p.getPayloadVer()!=PAYLOAD_VER_1||p.hasTransportCodes()||p.payload_len<20||p.payload_len>MAX_PACKET_PAYLOAD||(p.payload_len-4)%16||p.payload[0]==self||p.payload[1]==self)return;
     int i=-1;for(int j=0;j<N;j++)if(active(j)&&cfg.u[j].key[0]==p.payload[0]){if(i>=0){ambiguous++;return;}i=j;}if(i<0)return;
@@ -81,7 +99,7 @@ public:
     for(int j=0;j<POOL;j++){auto& e=pool[j];if(!e.seq){if(freeSlot<0)freeSlot=j;continue;}
       if(older(j,oldestAny))oldestAny=j;
       if(role(e.owner)!=3){communityCount++;if(older(j,oldestCommunity))oldestCommunity=j;}
-      if(e.owner==i){own++;if(e.len==p.payload_len&&!memcmp(e.payload,p.payload,e.len)){duplicates++;return;}if(older(j,oldestOwn))oldestOwn=j;}}
+      if(e.owner==i){own++;if(e.len==p.payload_len&&!memcmp(e.payload,p.payload,e.len)){if(staged[j]&&p.isRouteFlood())flooded[j]=true;duplicates++;return;}if(older(j,oldestOwn))oldestOwn=j;}}
     int pos=-1;
     if(own>=limit)pos=oldestOwn;
     else if(role(i)!=3&&communityCount>=POOL-PRIORITY_POOL)pos=oldestCommunity;
@@ -89,16 +107,31 @@ public:
     else if(oldestCommunity>=0)pos=oldestCommunity;
     else if(role(i)==3)pos=oldestAny;
     if(pos<0){cacheFull++;return;}
-    auto& e=pool[pos];if(e.seq)evicted++;e=Entry{};e.owner=i;e.seq=++seq;if(!e.seq)e.seq=++seq;e.at=now;e.utc=utc;e.len=p.payload_len;e.header=p.header;memcpy(e.payload,p.payload,e.len);if(!persist(pos)){e.seq=0;return;}captured++;
+    auto& e=pool[pos];if(e.seq){evicted++;discard(pos);}e=Entry{};e.owner=i;e.seq=++seq;if(!e.seq)e.seq=++seq;e.at=now;e.utc=utc;e.len=p.payload_len;e.header=p.header;memcpy(e.payload,p.payload,e.len);if(adaptive){staged[pos]=true;flooded[pos]=p.isRouteFlood();stagedCount++;}else if(!persist(pos)){e.seq=0;return;}captured++;
+  }
+  void confirmed(const uint8_t* key){int i=find(key);if(active(i)){auto& p=presence[i];p.confirmed=true;p.reachableAt=millis();p.failed=false;}}
+  bool probeResponse(const uint8_t* key,const uint8_t* data,size_t len){if(!init()||pendingProbe<0||len<4)return false;uint32_t tag;memcpy(&tag,data,4);int i=pendingProbe;if(!active(i)||memcmp(key,cfg.u[i].key,32)||tag!=probeTag||due(millis(),probeDeadline))return false;pendingProbe=-1;confirmed(key);presence[i].opted=true;probeOK++;return true;}
+  // CHECK grants per-boot probing consent. No periodic polling; one outstanding request.
+  bool presenceTick(MyMesh& m,bool busy){if(!init()||!adaptive||!cfg.capture)return false;uint32_t now=millis();
+    if(pendingProbe>=0&&due(now,probeDeadline)){presence[pendingProbe].failed=true;pendingProbe=-1;probeTimeout++;}
+    bool can=probes&&!busy&&pendingProbe<0&&(!probeCount||now-probeTimes[(probeHead+9)%10]>=60000)&& (probeCount<10||now-probeTimes[probeHead]>=3600000);
+    if(can)for(int pass=3;pass>=2;pass--)for(int i=0;i<N;i++)if(active(i)&&role(i)==pass){auto& p=presence[i];bool age=false;for(int j=0;j<POOL;j++)if(staged[j]&&pool[j].seq&&pool[j].owner==i&&now-pool[j].at>=observation)age=true;
+      if(!(p.requested||(p.opted&&age&&!fresh(i,now)))||(p.probed&&now-p.lastProbe<probeGap))continue;
+      auto* c=m.lookupContactByPubKey(cfg.u[i].key,32);if(!c){p.requested=false;continue;}
+      uint32_t tag=0,timeout=0;p.requested=false;p.probed=true;p.lastProbe=now;probeTimes[probeHead]=now;probeHead=(probeHead+1)%10;if(probeCount<10)probeCount++;
+      if(m.meshbotProbe(*c,tag,timeout)){pendingProbe=i;probeTag=tag;probeDeadline=now+(timeout>120000?120000:timeout)+2000;probeSent++;return true;}p.failed=true;break;
+    }
+    for(int i=0;i<N;i++)if(active(i)&&i!=pendingProbe)settle(i,now);return false;
   }
   // Called only with RF queue idle, never calls flood or rewrites ciphertext.
   template<class Send> void tick(bool busy,Send send){if(!init()||!cfg.capture||!cfg.replay||busy)return;uint32_t now=millis();if(sentAny&&now-lastTx<10000)return;
-    for(int pass=3;pass>=2;pass--)for(int i=0;i<N;i++)if(role(i)==pass){auto& r=rt[i];prune(i,now);if(!r.pending||!due(now,r.next))continue;if(now-r.lastBurst>120000){r.pending=false;r.summary=r.batchCount!=0;continue;}bool collision=false;for(int x=0;x<N;x++)if(x!=i&&active(x)&&cfg.u[x].key[0]==cfg.u[i].key[0])collision=true;if(collision){r.pending=false;ambiguous++;continue;}int j=-1;for(int k=0;k<POOL;k++){auto& e=pool[k];if(e.seq&&e.owner==i&&e.attempts<maxAttempts(i)&&e.burst!=r.lastBurst&&(j<0||(int32_t)(e.seq-pool[j].seq)<0))j=k;}if(j<0||!r.budget){r.pending=false;r.summary=r.batchCount!=0;continue;}auto& e=pool[j]; // avoid repeating same packet in a burst
+    for(int pass=3;pass>=2;pass--)for(int i=0;i<N;i++)if(role(i)==pass){auto& r=rt[i];prune(i,now);if(!r.pending||!due(now,r.next))continue;if(now-r.lastBurst>120000){r.pending=false;r.summary=r.batchCount!=0;continue;}bool collision=false;for(int x=0;x<N;x++)if(x!=i&&active(x)&&cfg.u[x].key[0]==cfg.u[i].key[0])collision=true;if(collision){r.pending=false;ambiguous++;continue;}int j=-1;for(int k=0;k<POOL;k++){auto& e=pool[k];if(e.seq&&e.owner==i&&!staged[&e-pool]&&e.attempts<maxAttempts(i)&&e.burst!=r.lastBurst&&(j<0||(int32_t)(e.seq-pool[j].seq)<0))j=k;}if(j<0||!r.budget){r.pending=false;r.summary=r.batchCount!=0;continue;}auto& e=pool[j]; // avoid repeating same packet in a burst
       e.attempts++;e.burst=r.lastBurst;if(!persist(j)){r.pending=false;return;}
       if(!send(e.header,e.payload,e.len)){poolFail++;r.next=now+5000;return;}
       r.batchCount++;if(e.utc>=1577836800UL){if(!r.firstUTC||e.utc<r.firstUTC)r.firstUTC=e.utc;if(e.utc>r.lastUTC)r.lastUTC=e.utc;}replayed++;sentAny=true;lastTx=now;r.next=now+10000;r.budget--;if(!r.budget){r.pending=false;r.summary=true;}return;}}
   bool command(const ContactInfo& from,const char* text,char* out,bool local){if(!init())return false;char verb[16]{},arg[24]{},tail;int n=sscanf(text,"%15s %23s %c",verb,arg,&tail);if(n<1)return false;const uint8_t* k=from.id.pub_key;int i=find(k);
-    if((!strcasecmp(verb,"JOIN")&&n==1)||(!strcasecmp(verb,"SUBSCRIBE")&&n==2&&!strcasecmp(arg,"DM"))){if(active(i)){strcpy(out,"DM recovery already registered.");return true;}if(i>=0){snprintf(out,150,"Request %lu pending.",(unsigned long)cfg.u[i].request);return true;}if(cfg.policy==2){strcpy(out,"Registration closed.");return true;}i=allocate(k,false);if(i<0){strcpy(out,"Community registration full.");return true;}auto& u=cfg.u[i];u.role=cfg.policy==1?1:2;u.request=u.role==1?cfg.next++:0;if(!save()){strcpy(out,"Registration save failed.");return true;}rt[i].seen=true;rt[i].last=millis();if(u.role==1)snprintf(out,150,"Request %lu pending approval.",(unsigned long)u.request);else strcpy(out,"DM recovery registered. No channel required. MAIL status; LEAVE to stop.");return true;}
+    if((!strcasecmp(verb,"JOIN")&&n==1)||(!strcasecmp(verb,"SUBSCRIBE")&&n==2&&!strcasecmp(arg,"DM"))){if(active(i)){strcpy(out,"DM recovery already registered.");return true;}if(i>=0){snprintf(out,150,"Request %lu pending.",(unsigned long)cfg.u[i].request);return true;}if(cfg.policy==2){strcpy(out,"Registration closed.");return true;}i=allocate(k,false);if(i<0){strcpy(out,"Community registration full.");return true;}auto& u=cfg.u[i];u.role=cfg.policy==1?1:2;u.request=u.role==1?cfg.next++:0;if(!save()){strcpy(out,"Registration save failed.");return true;}rt[i].seen=true;rt[i].last=millis();if(u.role==1)snprintf(out,150,"Request %lu pending approval.",(unsigned long)u.request);else strcpy(out,"DM recovery registered. Allow basic telemetry for MeshBot and send CHECK for enhanced recovery. MAIL; LEAVE.");return true;}
+    if(!strcasecmp(verb,"CHECK")&&n==1){if(!active(i)){strcpy(out,"Send JOIN first.");return true;}if(!adaptive||!probes){strcpy(out,"Probes disabled; passive recovery.");return true;}auto& p=presence[i];if(p.opted&&fresh(i,millis())){strcpy(out,"Recent reachability confirmed; enhanced recovery active.");return true;}p.requested=true;strcpy(out,"Basic telemetry only: check queued within probe budget. CHECK again later. Consent lasts until reboot.");return true;}
     if(!strcasecmp(verb,"LEAVE")&&n==1){if(i>=0&&role(i)!=3){cfg.u[i]=User{};clearUser(i);strcpy(out,save()?"DM registration removed.":"Save failed.");}else strcpy(out,"No community registration; priority users contact admin.");return true;}
     if(!strcasecmp(verb,"MAIL")&&(n==1||(n==2&&!strcasecmp(arg,"RETRY")))){if(!active(i)){strcpy(out,"Send JOIN to register for DM recovery.");return true;}prune(i,millis());bool nearby=local||(rt[i].localSeen&&millis()-rt[i].lastLocal<120000);if(n==2&&cfg.replay&&nearby){schedule(i,millis());}snprintf(out,150,"%d cached candidate packets. Replay %s. Delivery unconfirmed.%s",count(i),cfg.replay?"ON":"OFF",n==2?(nearby?" Local recovery requested.":" Send local advert first."):"");return true;}
     if((!strcasecmp(verb,"YES")||!strcasecmp(verb,"NO"))&&n==2){if(!admin(k))return false;char* end;unsigned long id=strtoul(arg,&end,10);int j=*end?-1:requestIndex(id);if(j<0){strcpy(out,"Unknown request.");return true;}if(!strcasecmp(verb,"YES")){cfg.u[j].role=2;rt[j].announced=false;rt[j].approvedNotice=true;rt[j].seen=false;}else{if(favorite[j]){cfg.u[j].role=0;cfg.u[j].request=0;}else{cfg.u[j]=User{};clearUser(j);}}strcpy(out,save()?"Request processed.":"Save failed.");return true;}
@@ -111,6 +144,10 @@ public:
       if(r.summary&&!r.pending){memcpy(key,cfg.u[i].key,32);char first[24]="time unknown",last[24]="time unknown";struct tm t;time_t a=r.firstUTC,b=r.lastUTC;if(a&&gmtime_r(&a,&t))strftime(first,sizeof(first),"%m-%d %H:%MZ",&t);if(b&&gmtime_r(&b,&t))strftime(last,sizeof(last),"%m-%d %H:%MZ",&t);snprintf(out,150,"Recovery: %u cached packets queued for replay; captured %s to %s. Delivery unconfirmed.",r.batchCount,first,last);r.summary=false;return true;}
     }return false;}
   bool local(MyMesh& m,const char* command,char* out){if(strncmp(command,"bot dm",6)||(command[6]&&command[6]!=' '))return false;if(!init()){strcpy(out,"DM config unavailable.");return true;}
+    if(!strcmp(command,"bot dm presence")){int stagedNow=0;for(bool x:staged)stagedNow+=x;snprintf(out,150,"stage %d total %u flash %u low-drop %u probe %u ok %u timeout %u pending %d",stagedNow,stagedCount,promoted,lowDiscard,probeSent,probeOK,probeTimeout,pendingProbe);return true;}
+    if(!strcmp(command,"bot dm mode")||!strcmp(command,"bot dm probe")){snprintf(out,150,"Mode %s probe %s; observe %lus fresh %lus gap %lus idle %lus batch %u",adaptive?"adaptive":"legacy",probes?"ON":"OFF",(unsigned long)observation/1000,(unsigned long)freshness/1000,(unsigned long)probeGap/1000,(unsigned long)dmIdle/1000,batch);return true;}
+    if(!strcmp(command,"bot dm mode adaptive")||!strcmp(command,"bot dm mode legacy")||!strcmp(command,"bot dm probe on")||!strcmp(command,"bot dm probe off")){if(!strncmp(command,"bot dm mode ",12)){bool next=!strcmp(command,"bot dm mode adaptive");if(!next)for(int j=0;j<POOL;j++)if(staged[j]){staged[j]=false;if(!persist(j))pool[j].seq=0;}adaptive=next;}else probes=!strcmp(command,"bot dm probe on");if(!probes||!adaptive){pendingProbe=-1;for(auto& p:presence)p.requested=false;}strcpy(out,saveOptions()?"OK":"Save failed");return true;}
+    {char name[16],extra;unsigned long n;if(sscanf(command,"bot dm %15s %lu %c",name,&n,&extra)==2){uint32_t* target=nullptr;unsigned lo=60,hi=3600;if(!strcmp(name,"observe")){target=&observation;lo=30;hi=300;}else if(!strcmp(name,"fresh")){target=&freshness;hi=1800;}else if(!strcmp(name,"probegap"))target=&probeGap;else if(!strcmp(name,"idle")){target=&dmIdle;hi=86400;}else if(!strcmp(name,"batch")){if(n<1||n>3){strcpy(out,"Use batch 1-3");return true;}batch=n;strcpy(out,saveOptions()?"OK":"Save failed");return true;}if(target){if(n<lo||n>hi){strcpy(out,"Value out of range");return true;}*target=n*1000UL;strcpy(out,saveOptions()?"OK":"Save failed");return true;}}}
     if(!strcmp(command,"bot dm favorites")||!strcmp(command,"bot dm sync")){sync(m,true);int n=0;for(bool f:favorite)n+=f;snprintf(out,150,"Favorites %s; %d synced; %u no slot",favoritesEnabled?"ON":"OFF",n,favoriteOverflow);return true;}
     if(!strcmp(command,"bot dm favorites on")||!strcmp(command,"bot dm favorites off")){uint8_t v=!strcmp(command,"bot dm favorites on");if(store.putBytes("favorites",&v,1)!=1){strcpy(out,"Save failed");return true;}favoritesEnabled=v;sync(m,true);snprintf(out,150,"OK; Favorites %s; %u no slot",v?"ON":"OFF",favoriteOverflow);return true;}
     sync(m,true);

@@ -2,7 +2,11 @@
 
 Experimental standalone MeshCore companion firmware extension for Heltec LoRa 32 V4/V4.3. MeshBot provides optional archived channel history and best-effort encrypted DM packet recovery without a phone or Internet connection during operation.
 
-**v0.3.6 alpha, source preview.** Not production-ready. DM replay is experimental and OFF by default. Do not enable it on a general mesh: encrypted ordinary text and remote CLI share an outer packet type, and the bot cannot distinguish them. Test only on controlled consenting radios with remote CLI permissions disabled. Recovery is not guaranteed; one-byte destination identifiers can collide, duplicates may occur, and zero-hop replay only reaches nearby receivers. Do not rely on this for critical communications. Encrypted DM capture is enabled for registered users; channel archives store decrypted text locally. Inform users and obtain consent for archiving.
+**v0.3.8 alpha, source preview.** Not production-ready. DM replay is experimental and OFF by default. Do not enable it on a general mesh: encrypted ordinary text and remote CLI share an outer packet type, and the bot cannot distinguish them. Test only on controlled consenting radios with remote CLI permissions disabled. Recovery is not guaranteed; one-byte destination identifiers can collide, duplicates may occur, and zero-hop replay only reaches nearby receivers. Do not rely on this for critical communications. Encrypted DM capture is enabled for registered users; channel archives store decrypted text locally. Inform users and obtain consent for archiving.
+
+## Development history
+
+See [CHANGELOG.md](CHANGELOG.md) for the progression from v0.1, why each revision was made, and an illustrative RF utilization model. See [operations](docs/OPERATIONS.md) for full v0.3.8 details.
 
 ## Features
 
@@ -11,6 +15,10 @@ Experimental standalone MeshCore companion firmware extension for Heltec LoRa 32
 - Up to ten channel history records per request; named backlog notices and persistent catch-up progress.
 - Persistent 64-record shared encrypted packet cache, subscriber settings and archive ACLs.
 - Authenticated remote bot CLI, heap/storage diagnostics and local or challenge-based remote clock synchronization.
+
+## New in v0.3.8
+
+Adaptive DM staging, event-driven basic telemetry reachability checks, passive fallback, independent DM inactivity, and smaller replay batches. To use enhanced reachability, enable basic telemetry for MeshBot on your own companion and DM `CHECK`; repeat after the bot restarts. No location or remote CLI permission required. `SUBSCRIBE #hashtag` can enroll you in open mode; approval mode requires retry after approval. Operators can use `bot contacts`, `bot favorite Sofia on`, `bot dm grant Sofia`, and `bot channel Family favorites` after configuring the private channel locally. Names must be exact and unique or use the full public key. Private history access stays restricted. `bot dm presence` shows counters; no periodic polling. Probe traffic is additional to v0.3.7 and actual savings are not measured.
 
 ## Quick start for operators
 
@@ -32,6 +40,9 @@ bot dm policy closed
 bot autochannel on
 bot history default 5
 bot history max 10
+bot dm idle 1800
+bot dm observe 120
+bot dm batch 2
 bot idle 3600
 bot cooldown 7200
 bot names off
@@ -76,12 +87,12 @@ DM capture is separate from channels. Automatic DM replay is experimental and OF
 
 ## Firmware downloads and flashing
 
-Check the [v0.3.6 Alpha release](https://github.com/jangelor/meshbot/releases/tag/v0.3.6-alpha) for firmware assets, if available. This source tree does not contain compiled firmware. Only use a binary matching your board and release; alpha binaries are not production-validated.
+Check the [v0.3.8 Alpha release](https://github.com/jangelor/meshbot/releases/tag/v0.3.8-alpha) for firmware assets, if available. This source tree does not contain compiled firmware. Only use a binary matching your board and release; alpha binaries are not production-validated.
 
 | Asset (if published) | Use |
 | --- | --- |
-| `heltec-v4-meshbot-v0.3.6-alpha-merged.bin` | Fresh standalone installation, offset `0x0` |
-| `heltec-v4-meshbot-v0.3.6-alpha-app.bin` | Compatible standalone update, offset `0x10000` only after verifying the unchanged layout and boot selection |
+| `heltec-v4-meshbot-v0.3.8-alpha-merged.bin` | Fresh standalone installation, offset `0x0` |
+| `heltec-v4-meshbot-v0.3.8-alpha-app.bin` | Compatible standalone update, offset `0x10000` only after verifying the unchanged layout and boot selection |
 | `SHA256SUMS.txt` | Verify the downloaded assets with `shasum -a 256 -c SHA256SUMS.txt` on macOS, or `sha256sum -c SHA256SUMS.txt` on Linux |
 
 Back up the radio before flashing. The merged installer is not a dual-boot installer and is not guaranteed to preserve settings on an incompatible layout. Use esptool for ESP32-S3, selecting your actual USB serial port. Do not erase all flash for an ordinary compatible application update. Example with esptool 4.x on macOS, from the directory containing the downloaded asset:
@@ -89,10 +100,10 @@ Back up the radio before flashing. The merged installer is not a dual-boot insta
 ```sh
 ls /dev/cu.usb*
 PORT=/dev/cu.usbmodem14101  # replace with actual port
-python3 -m esptool --chip esp32s3 --port "$PORT" --baud 460800 write_flash 0x0 heltec-v4-meshbot-v0.3.6-alpha-merged.bin
+python3 -m esptool --chip esp32s3 --port "$PORT" --baud 460800 write_flash 0x0 heltec-v4-meshbot-v0.3.8-alpha-merged.bin
 ```
 
-For a verified compatible application-only update, substitute `0x10000 heltec-v4-meshbot-v0.3.6-alpha-app.bin` for the final offset and filename. Close serial monitors before flashing. The release firmware is built for the standalone Heltec V4 companion target. Other board variants are not validated.
+For a verified compatible application-only update, substitute `0x10000 heltec-v4-meshbot-v0.3.8-alpha-app.bin` for the final offset and filename. Close serial monitors before flashing. The release firmware is built for the standalone Heltec V4 companion target. Other board variants are not validated.
 
 ## Build from fresh source
 
@@ -100,9 +111,9 @@ Python 3, Git and PlatformIO are required. The source-preparation script clones 
 
 ```sh
 python3 -m pip install platformio  # preferably inside a virtual environment
-python3 prepare.py --work "$HOME/meshbot-build-v036"
-python3 -m platformio run -d "$HOME/meshbot-build-v036/source" -e heltec_v4_companion_radio_ble
-python3 -m platformio run -d "$HOME/meshbot-build-v036/source" -e heltec_v4_companion_radio_ble -t mergebin
+python3 prepare.py --work "$HOME/meshbot-build-v038"
+python3 -m platformio run -d "$HOME/meshbot-build-v038/source" -e heltec_v4_companion_radio_ble
+python3 -m platformio run -d "$HOME/meshbot-build-v038/source" -e heltec_v4_companion_radio_ble -t mergebin
 ```
 
 Fresh installation: use the merged binary only after checking board revision, partition layout and backups. Existing compatible standalone installations can use the application-only update described in the operations guide. Not a dual-boot installer.
@@ -114,7 +125,7 @@ python3 upgrade_meshbot.py --source "$HOME/meshbot-v01-work/source"
 python3 -m platformio run -d "$HOME/meshbot-v01-work/source" -e heltec_v4_companion_radio_ble
 ```
 
-Supported previous source releases: v0.1 through v0.3.5. An already upgraded v0.3.6 tree does not need this step. The installer saves affected files and previous firmware binaries, if present, outside the source tree. It does not back up the radio's flash.
+Supported previous source releases: v0.1 through v0.3.7. An already upgraded v0.3.8 tree does not need this step. The installer saves affected files and previous firmware binaries, if present, outside the source tree. It does not back up the radio's flash.
 
 ## Documentation and tests
 
@@ -127,7 +138,7 @@ c++ -std=c++17 -I tests/stubs tests/test_meshbot.cpp -o /tmp/meshbot-native-test
 /tmp/meshbot-native-test
 ```
 
-Native tests use simulated hardware and do not establish ESP32 linking, flash integrity or real RF recovery. Fresh upstream bootstrap and v0.3.6 hardware testing are pending. This repository contains source patches; any compiled release assets are experimental and require hardware validation.
+Native tests use simulated hardware and do not establish ESP32 linking, flash integrity or real RF recovery. Fresh upstream bootstrap and v0.3.8 hardware testing are pending. This repository contains source patches; any compiled release assets are experimental and require hardware validation.
 
 ## Upstream and licensing
 
