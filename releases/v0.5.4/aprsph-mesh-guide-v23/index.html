@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f0f6fd">
+  <meta name="description" content="APRSPH MESH, Message Exchange through Signal Hopping. Practical off-grid messaging, community repeaters, MeshBot gateway experiments and the public MESH Net log for the Philippine MeshCore community.">
+  <meta property="og:title" content="APRSPH MESH | Message Exchange through Signal Hopping">
+  <meta property="og:description" content="Connecting families. Supporting communities. APRSPH MESH contributes repeaters, testing, and practical resources to the Philippine MeshCore community.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aprsph.net/meshcore/">
+  <link rel="canonical" href="https://aprsph.net/meshcore/">
+  <link rel="icon" type="image/png" href="aprsph-logo.png">
+  <link rel="apple-touch-icon" href="aprsph-logo.png">
+  <title>APRSPH MESH | Message Exchange through Signal Hopping</title>
+  <script>
+    (function () {
+      var key = 'aprsph-meshcore-appearance-v1';
+      var valid = ['messenger-light', 'messenger-dark', 'contrast', 'warm', 'forest', 'system'];
+      var choice = 'messenger-light';
+      try { var saved = localStorage.getItem(key); if (valid.indexOf(saved) !== -1) choice = saved; } catch (e) {}
+      var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var resolved = choice === 'system' ? (dark ? 'messenger-dark' : 'messenger-light') : choice;
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.dataset.themeChoice = choice;
+    }());
+  </script>
+  <style>
+    :root {
+      --ink: #142c30;
+      --ink-soft: #476265;
+      --pine: #0d2226;
+      --pine-mid: #14353a;
+      --cream: #f6f7f2;
+      --paper: #ffffff;
+      --line: #dee7e2;
+      --mint: #a7f1cd;
+      --mint-strong: #57e5ad;
+      --gold: #ffcf84;
+      --shell: min(1160px, calc(100% - 48px));
+      --radius: 22px;
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-synthesis: none;
+      scroll-behavior: smooth;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--cream); color: var(--ink); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #17b787; outline-offset: 4px; border-radius: 6px; }
+    p { line-height: 1.73; }
+    button { font: inherit; }
+    img, svg { max-width: 100%; }
+    .container { width: var(--shell); margin-inline: auto; }
+    .skip { position: absolute; left: 20px; top: -100px; z-index: 100; background: var(--mint); padding: 12px; }
+    .skip:focus { top: 10px; }
+    .dark-shell { position: relative; overflow: hidden; background: var(--pine); color: #f3fbf6; }
+    .dark-shell::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 77% 21%, rgba(68, 155, 140, .25), transparent 33%), radial-gradient(circle at 8% 95%, rgba(19, 103, 112, .3), transparent 37%); pointer-events: none; }
+    .dark-shell::after { content: ""; position: absolute; inset: 0; opacity: .12; background-image: linear-gradient(to right, #89b6aa 1px, transparent 1px), linear-gradient(to bottom, #89b6aa 1px, transparent 1px); background-size: 64px 64px; mask-image: linear-gradient(to right, transparent 30%, black 100%); pointer-events: none; }
+    .site-header { position: relative; z-index: 3; border-bottom: 1px solid rgba(202,238,226,.12); }
+    .site-header .inner { min-height: 82px; display: flex; align-items: center; gap: 30px; justify-content: space-between; }
+    .brand { display: inline-flex; gap: 11px; align-items: center; text-decoration: none; min-width: 190px; }
+    .brand-mark { width: 40px; height: 40px; border: 1px solid rgba(168,239,207,.4); background: rgba(112,206,175,.12); border-radius: 12px; display: grid; place-items: center; position: relative; overflow: hidden; }
+    .brand-mark svg { width: 24px; height: 24px; stroke: var(--mint); }
+    .brand-logo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+    .brand-fallback { position: absolute; inset: 0; margin: auto; }
+    .brand strong { font-size: 16px; letter-spacing: -.03em; color: #fff; display: block; }
+    .brand small { display: block; color: #a9c6c1; letter-spacing: .16em; text-transform: uppercase; font-size: 9px; font-weight: 800; margin-top: 4px; }
+    .nav { display: flex; align-items: center; gap: 27px; }
+    .nav a { text-decoration: none; color: #cfdfda; font-size: 13px; font-weight: 600; transition: color .18s; }
+    .nav a:hover, .nav a.active { color: var(--mint); }
+    .nav .nav-cta { background: var(--mint); color: #092a26; border-radius: 30px; padding: 12px 19px; font-weight: 800; }
+    .nav .nav-cta:hover { background: #d3ffe5; color: #092a26; }
+    .menu-button { display: none; border: 1px solid rgba(255,255,255,.2); color: #fff; background: rgba(255,255,255,.04); width: 44px; height: 44px; border-radius: 12px; align-items: center; justify-content: center; }
+    .menu-button svg { width: 22px; height: 22px; }
+    .hero { position: relative; z-index: 1; display: grid; grid-template-columns: 1.05fr .95fr; gap: 36px; align-items: center; padding-top: 100px; padding-bottom: 100px; }
+    .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .19em; font-weight: 900; display: inline-flex; align-items: center; gap: 10px; }
+    .eyebrow.dark { color: #4a9b83; }
+    .eyebrow.light { color: #a2e9cc; }
+    .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: clamp(45px, 5vw, 73px); line-height: 1.06; letter-spacing: -.06em; margin: 24px 0 23px; max-width: 700px; font-weight: 760; }
+    h1 span { color: var(--mint); }
+    .hero-lead { font-size: 17px; line-height: 1.8; max-width: 550px; color: #c5d8d3; margin-bottom: 30px; }
+    .hero-context { font-size: 15px; line-height: 1.75; max-width: 550px; color: #edf7f3; margin-bottom: 27px; font-weight: 500; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; border-radius: 11px; border: 1px solid transparent; padding: 14px 21px; min-height: 49px; font-size: 13px; font-weight: 800; transition: transform .18s, background .18s, border-color .18s; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn svg { width: 16px; height: 16px; }
+    .btn-primary { background: var(--mint); color: #0a332b; }
+    .btn-primary:hover { background: #ceffe2; }
+    .btn-outline { color: #effaf5; border-color: #51716e; background: rgba(255,255,255,.04); }
+    .btn-outline:hover { border-color: #d1f1e6; }
+    .btn-ink { background: var(--ink); color: #fff; }
+    .btn-ink:hover { background: #28454a; }
+    .btn-white { background: #fff; color: #13342e; }
+    .hero-note { color: #8eada9; margin-top: 23px; font-size: 12px; line-height: 1.6; }
+    .hero-card { position: relative; background: linear-gradient(145deg, rgba(37,82,81,.75), rgba(17,49,54,.87)); border: 1px solid rgba(197,246,223,.22); border-radius: 29px; padding: 24px; box-shadow: 0 22px 65px rgba(0,0,0,.22); backdrop-filter: blur(4px); }
+    .hero-card-top { display: flex; align-items: center; justify-content: space-between; color: #e4fff3; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 800; }
+    .indicator { display: inline-flex; align-items: center; gap: 6px; color: #a6e7c7; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+    .indicator i { width: 6px; height: 6px; display: block; background: #84ddb1; border-radius: 50%; }
+    .hero-map { margin: 13px 0 8px; width: 100%; height: auto; display: block; }
+    .hero-card-footer { display: flex; align-items: center; gap: 12px; border-top: 1px solid rgba(255,255,255,.15); padding-top: 17px; }
+    .hero-card-footer svg { width: 25px; height: 25px; stroke: var(--mint); flex: 0 0 auto; }
+    .hero-card-footer strong { display: block; font-size: 13px; }
+    .hero-card-footer small { display: block; font-size: 11px; color: #afcbc4; margin-top: 4px; line-height: 1.5; }
+    .metrics-wrap { position: relative; z-index: 2; background: #eff3eb; border-bottom: 1px solid var(--line); }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .metric { padding: 29px 30px; border-right: 1px solid #d9e3dc; }
+    .metric:first-child { padding-left: 0; }
+    .metric:last-child { border-right: 0; }
+    .metric strong { display: block; font-size: 22px; line-height: 1.15; letter-spacing: -.04em; }
+    .metric p { font-size: 12px; line-height: 1.6; color: var(--ink-soft); margin: 7px 0 0; }
+    section { scroll-margin-top: 30px; }
+    .section { padding: 104px 0; }
+    .section.sm { padding: 83px 0; }
+    .section-header { max-width: 700px; margin-bottom: 37px; }
+    h2 { font-size: clamp(32px, 3.7vw, 47px); line-height: 1.16; letter-spacing: -.05em; margin: 15px 0 17px; font-weight: 750; }
+    .section-header p, .large-copy { color: var(--ink-soft); font-size: 15px; line-height: 1.85; }
+    .section-header p:last-child { margin-bottom: 0; }
+    h3 { letter-spacing: -.03em; line-height: 1.3; font-size: 20px; }
+    .explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 38px; align-items: center; }
+    .explain-panel { padding: 31px; border-radius: var(--radius); background: #e7eee7; border: 1px solid #d7e3da; }
+    .explain-flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 7px; }
+    .flow-node { min-width: 0; text-align: center; padding: 21px 9px 14px; background: #fff; border: 1px solid #d2e0d8; border-radius: 15px; }
+    .flow-node svg { width: 27px; height: 27px; stroke: #247d68; margin-bottom: 9px; }
+    .flow-node strong { display: block; font-size: 12px; }
+    .flow-node small { display: block; font-size: 10px; color: #68837d; margin-top: 5px; line-height: 1.3; }
+    .flow-arrow { width: 21px; height: 21px; stroke: #397a69; }
+    .panel-foot { border-top: 1px dashed #b9cec4; padding-top: 17px; margin: 21px 0 0; font-size: 12px; line-height: 1.7; color: #496963; }
+    .explain-copy h2 { margin-top: 16px; }
+    .explain-copy p { color: var(--ink-soft); font-size: 15px; }
+    .quiet-link { font-size: 13px; font-weight: 800; text-decoration: none; color: #136f55; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .quiet-link:hover { text-decoration: underline; }
+    .quiet-link svg { width: 15px; height: 15px; }
+    .uses { background: #fff; border-block: 1px solid #e7eee8; }
+    .use-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+    .use-card { padding: 27px 22px 25px; border: 1px solid #e0e8e1; border-radius: 18px; background: #fbfcf9; min-height: 265px; }
+    .use-card .icon-box { width: 48px; height: 48px; border-radius: 14px; background: #e4f5ea; display: grid; place-items: center; margin-bottom: 23px; }
+    .use-card svg { width: 24px; height: 24px; stroke: #277c5d; }
+    .use-card h3 { font-size: 17px; margin-bottom: 11px; }
+    .use-card p { font-size: 12.5px; color: var(--ink-soft); line-height: 1.78; margin-bottom: 0; }
+    .join-wrap { display: grid; grid-template-columns: 1fr .43fr; gap: 40px; align-items: start; }
+    .steps { margin: 0; padding: 0; list-style: none; }
+    .step { display: grid; grid-template-columns: 48px 1fr; gap: 18px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+    .step:first-child { padding-top: 0; }
+    .step:last-child { border-bottom: none; }
+    .step-no { width: 41px; height: 41px; border-radius: 50%; background: var(--pine); color: #ceffe3; font-weight: 900; display: grid; place-items: center; font-size: 14px; }
+    .step h3 { font-size: 18px; margin: 2px 0 8px; }
+    .step p { font-size: 13.5px; color: var(--ink-soft); margin-bottom: 0; }
+    .step a { font-weight: 700; text-underline-offset: 3px; text-decoration-color: #7ccdb0; }
+    .side-card { background: #e2eee5; border: 1px solid #cbded0; border-radius: 20px; padding: 26px; position: sticky; top: 20px; }
+    .side-card > svg { width: 30px; height: 30px; stroke: #266b57; }
+    .side-card h3 { margin: 16px 0 10px; }
+    .side-card p { font-size: 13px; color: #4a6860; }
+    .side-card .small-divider { border-top: 1px solid #c6d9cc; margin: 21px 0; }
+    .tag { display: inline-block; text-transform: uppercase; letter-spacing: .12em; font-size: 9px; font-weight: 900; padding: 8px 10px; border-radius: 5px; background: #d1eade; color: #205745; margin-bottom: 11px; }
+    .kit { background: #f0f4ee; border-block: 1px solid #dce7dd; }
+    .kit-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 17px; }
+    .kit-card { border: 1px solid #dce6dd; border-radius: 18px; background: #fff; padding: 25px; }
+    .kit-card svg { width: 28px; height: 28px; stroke: #21795c; }
+    .kit-card h3 { font-size: 17px; margin: 16px 0 9px; }
+    .kit-card p { font-size: 12.5px; color: var(--ink-soft); margin: 0; }
+    .kit-note { font-size: 12.5px; color: #647b72; margin-top: 23px; }
+    .coverage { background: #0e2529; color: #fff; }
+    .coverage .section-header p { color: #b7d0c9; }
+    .coverage-grid { display: grid; grid-template-columns: 1.25fr .75fr; gap: 25px; align-items: stretch; }
+    .coverage-card { border: 1px solid #36555a; background: #15363a; border-radius: 23px; padding: 23px 24px; }
+    .coverage-card .head { display: flex; gap: 18px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .coverage-card .head strong { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    .coverage-card .head span { font-size: 10px; color: #95b6ac; }
+    .coverage-map { display: block; width: 100%; height: auto; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 5px; font-size: 11px; color: #b8d7cc; }
+    .legend span { display: inline-flex; gap: 7px; align-items: center; }
+    .legend i { display: inline-block; height: 9px; width: 9px; border-radius: 50%; background: var(--mint-strong); }
+    .legend .new { background: var(--gold); }
+    .legend .planned { background: transparent; border: 1px dashed #b4d8c9; }
+    .legend-note { margin: 18px 0 0; font-size: 11px; line-height: 1.65; color: #98b9b0; }
+    .coverage-notes { border: 1px solid #36555a; border-radius: 23px; background: #173238; padding: 27px; }
+    .coverage-notes h3 { font-size: 21px; margin: 0 0 20px; }
+    .fact { padding: 17px 0; border-top: 1px solid #36555a; }
+    .fact:first-of-type { border-top: 0; padding-top: 0; }
+    .fact strong { display: block; font-size: 13px; color: #ecfff4; }
+    .fact p { margin: 7px 0 0; color: #bbd3cf; font-size: 12px; line-height: 1.7; }
+    .coverage .btn-outline { margin-top: 15px; }
+    .gap-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 22px; }
+    .gap-card { padding: 25px; border-radius: 17px; border: 1px solid #dbe5db; background: white; }
+    .gap-index { font-size: 12px; color: #2e9277; font-weight: 800; letter-spacing: .13em; margin-bottom: 22px; }
+    .gap-card h3 { font-size: 18px; }
+    .gap-card p { color: var(--ink-soft); font-size: 12.8px; margin: 0; }
+    .gap-bottom { background: #eaf1e9; padding: 24px; border-radius: 16px; margin-top: 19px; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+    .gap-bottom p { margin: 0; font-size: 13px; color: #41625c; max-width: 770px; }
+    .gap-bottom strong { color: var(--ink); }
+    .rooms { background: #fff; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .rooms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+    .rooms-copy p { color: var(--ink-soft); font-size: 14px; }
+    .rooms-list { display: grid; gap: 13px; }
+    .room-item { border: 1px solid #e2eae2; border-radius: 14px; background: #f9fbf8; padding: 18px 21px; }
+    .room-item strong { display: block; font-size: 14px; margin-bottom: 7px; }
+    .room-item p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+    .room-item .room-label { display: inline-block; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: #1e785f; background: #e2f4e7; padding: 6px 8px; border-radius: 5px; margin-bottom: 9px; }
+    .participate { padding: 90px 0; background: #dff1e6; }
+    .participate-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; align-items: center; }
+    .participate h2 { font-size: clamp(30px, 3.6vw, 47px); }
+    .participate p { font-size: 14px; color: #43695d; }
+    .participate-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .participate-ways .way { background: rgba(255,255,255,.68); border: 1px solid #c7e2cf; border-radius: 14px; padding: 17px; }
+    .way svg { width: 23px; height: 23px; stroke: #207457; }
+    .way strong { display: block; margin: 10px 0 5px; font-size: 13px; }
+    .way p { font-size: 11.5px; line-height: 1.5; margin: 0; }
+    .faq-grid { display: grid; grid-template-columns: .65fr 1.35fr; gap: 42px; }
+    .faq-grid .section-header { margin-bottom: 0; }
+    .faq-list { display: grid; gap: 8px; }
+    details { background: #fff; border: 1px solid #dfe8e0; border-radius: 13px; overflow: hidden; }
+    details[open] { border-color: #b7d6c4; }
+    summary { list-style: none; cursor: pointer; padding: 19px 22px; font-weight: 760; font-size: 13.5px; line-height: 1.5; display: flex; justify-content: space-between; gap: 18px; align-items: center; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; font-size: 21px; color: #23785e; line-height: 1; font-weight: 400; }
+    details[open] summary::after { content: "−"; }
+    details p { padding: 0 22px 18px; font-size: 12.8px; color: var(--ink-soft); margin-bottom: 0; }
+    .resources { background: #eef3ed; border-top: 1px solid #dde7de; }
+    .resource-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+    .resource { text-decoration: none; padding: 19px 17px; border: 1px solid #dce7de; border-radius: 13px; background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 78px; }
+    .resource:hover { border-color: #90c7ad; }
+    .resource strong { display: block; font-size: 13px; }
+    .resource small { color: #6b847b; display: block; font-size: 10px; margin-top: 5px; }
+    .resource svg { width: 17px; height: 17px; stroke: #2b775f; flex-shrink: 0; }
+    footer { background: #10282c; color: #b6d0c8; padding: 45px 0 35px; }
+    .footer-main { display: flex; align-items: start; justify-content: space-between; gap: 35px; }
+    .footer-main .brand { margin-bottom: 16px; }
+    footer p { font-size: 11.5px; line-height: 1.8; max-width: 660px; }
+    footer p a { color: inherit; text-underline-offset: 3px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
+    .footer-links a { font-size: 12px; font-weight: 700; text-decoration: none; color: #c8e0d7; }
+    .footer-links a:hover { color: var(--mint); }
+    .footer-bottom { border-top: 1px solid #305052; margin-top: 30px; padding-top: 18px; font-size: 10.5px; color: #8eaba4; display: flex; justify-content: space-between; gap: 20px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 1040px) {
+      .nav { gap: 16px; }
+      .nav a { font-size: 12px; }
+      .hero { gap: 24px; }
+      .use-grid { grid-template-columns: 1fr 1fr; }
+      .use-card { min-height: 200px; }
+      .resource-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 780px) {
+      :root { --shell: min(100% - 34px, 680px); }
+      .site-header .inner { min-height: 69px; }
+      .menu-button { display: flex; }
+      .nav { display: none; position: absolute; left: 0; right: 0; top: 69px; background: #122e32; padding: 17px max(17px, calc((100vw - 680px) / 2)); flex-direction: column; align-items: stretch; gap: 0; box-shadow: 0 16px 30px rgba(0,0,0,.23); border-top: 1px solid #335158; }
+      .nav.open { display: flex; }
+      .nav a { padding: 13px 4px; font-size: 14px; }
+      .nav .nav-cta { margin-top: 8px; text-align: center; }
+      .hero { grid-template-columns: 1fr; padding-top: 65px; padding-bottom: 72px; }
+      .hero h1 { max-width: 650px; }
+      .hero-card { max-width: 610px; width: 100%; }
+      .metrics { grid-template-columns: 1fr 1fr 1fr; }
+      .metric { padding: 23px 14px; }
+      .metric strong { font-size: 18px; }
+      .metric p { font-size: 11px; }
+      .section { padding: 72px 0; }
+      .section.sm { padding: 65px 0; }
+      .explain-grid, .join-wrap, .coverage-grid, .rooms-grid, .participate-inner, .faq-grid { grid-template-columns: 1fr; }
+      .join-wrap { gap: 25px; }
+      .side-card { position: static; }
+      .kit-grid, .gap-grid { grid-template-columns: repeat(2,1fr); }
+      .participate { padding: 65px 0; }
+      .faq-grid { gap: 20px; }
+    }
+    @media (max-width: 500px) {
+      h1 { font-size: clamp(43px, 12vw, 55px); }
+      h2 { font-size: 34px; }
+      .hero-lead { font-size: 15px; }
+      .hero-card { padding: 15px; border-radius: 19px; }
+      .metrics { grid-template-columns: 1fr; }
+      .metric, .metric:first-child { padding: 16px 0; border-right: 0; border-bottom: 1px solid #d9e3dc; }
+      .metric:last-child { border-bottom: 0; }
+      .metric strong { font-size: 19px; }
+      .metric p { margin-top: 2px; }
+      .explain-panel { padding: 17px; }
+      .flow-node { padding: 17px 5px 12px; }
+      .flow-node strong { font-size: 10px; }
+      .flow-node svg { width: 23px; height: 23px; }
+      .flow-node small { font-size: 9px; }
+      .flow-arrow { width: 13px; }
+      .use-grid, .kit-grid, .gap-grid, .resource-grid { grid-template-columns: 1fr; }
+      .use-card { min-height: auto; }
+      .coverage-card { padding: 14px; }
+      .coverage-card .head { display: block; }
+      .coverage-card .head span { display: block; margin-top: 5px; }
+      .coverage-map { min-height: 260px; }
+      .gap-bottom { display: block; }
+      .gap-bottom .btn { margin-top: 15px; }
+      .participate-ways { grid-template-columns: 1fr 1fr; }
+      .footer-main, .footer-bottom { display: block; }
+      .footer-links { margin-top: 23px; }
+      .footer-bottom span { display: block; margin-top: 5px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+
+    /* APRSPH MeshCore themes. The original forest palette remains unchanged. */
+    .theme-control {
+      display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+      padding: 5px 5px 5px 10px; border: 1px solid rgba(197,246,223,.28);
+      border-radius: 11px; background: rgba(255,255,255,.055); color: #d9f5e8;
+    }
+    .theme-control svg { width: 16px; height: 16px; stroke: currentColor; flex: 0 0 auto; }
+    .theme-control select {
+      appearance: none; -webkit-appearance: none; border: 0; border-radius: 7px;
+      color: inherit; background: transparent; font: inherit; font-size: 12px;
+      font-weight: 700; padding: 8px 22px 8px 4px; max-width: 154px; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b0dfd0' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-position: right 4px center; background-repeat: no-repeat;
+    }
+    .theme-control select option { color: #183148; background: #ffffff; }
+    .theme-control select:focus-visible { outline: 3px solid #4bb5f1; outline-offset: 2px; }
+    .theme-control-label { font-size: 11px; font-weight: 700; }
+    @media (max-width: 1120px) and (min-width: 781px) {
+      .nav { gap: 13px; }
+      .nav a { font-size: 11px; }
+      .brand { min-width: 168px; }
+      .theme-control-label { display: none; }
+      .theme-control select { max-width: 127px; }
+    }
+    @media (max-width: 780px) {
+      .nav .theme-control { display: flex; justify-content: space-between; width: 100%; margin-top: 12px; padding: 11px 12px; }
+      .theme-control select { width: auto; max-width: none; min-width: 170px; }
+      .theme-control-label { margin-right: auto; }
+    }
+
+    /* Messenger Light: clean pale-blue surfaces and familiar APRSPH blue accents. */
+    html[data-theme="messenger-light"] {
+      color-scheme: light;
+      --ink: #1b3247; --ink-soft: #526c83; --pine: #123c5c; --pine-mid: #185782;
+      --cream: #f5f8fc; --paper: #ffffff; --line: #dce7f1;
+      --mint: #8bd0fb; --mint-strong: #3399d8; --gold: #ffc877;
+      --ui-page: #f5f8fc; --ui-panel: #ffffff; --ui-panel-alt: #eef5fc;
+      --ui-ribbon: #eaf3fc; --ui-border: #d9e5f0; --ui-accent: #176daa;
+      --ui-accent-soft: #e2f2ff; --ui-icon: #176daa; --ui-muted: #526c83;
+      --ui-hero: #eef6ff; --ui-head: #ffffff; --ui-headtext: #163a58;
+      --ui-inverse: #103652; --ui-inverse-panel: #194662; --ui-inverse-border: #396784;
+      --ui-inverse-muted: #c3dbea; --ui-footer: #12314b; --ui-footer-text: #c4d9e8;
+      --ui-shadow: 0 5px 22px rgba(20,60,95,.055);
+    }
+    /* Messenger Dark and High Contrast share the dark-page layout. */
+    html[data-theme="messenger-dark"] {
+      color-scheme: dark;
+      --ink: #e7f0fa; --ink-soft: #a9bdd0; --pine: #0e2337; --pine-mid: #154166;
+      --cream: #0e1b2a; --paper: #172a3e; --line: #31485e;
+      --mint: #88d0ff; --mint-strong: #63b7f5; --gold: #ffc777;
+      --ui-page: #0e1b2a; --ui-panel: #172a3e; --ui-panel-alt: #122439;
+      --ui-ribbon: #142b42; --ui-border: #304a64; --ui-accent: #86ccfa;
+      --ui-accent-soft: #173f60; --ui-icon: #85caff; --ui-muted: #a9bdd0;
+      --ui-hero: #101e30; --ui-head: #13273b; --ui-headtext: #e7f0fa;
+      --ui-inverse: #0b1828; --ui-inverse-panel: #19314a; --ui-inverse-border: #35526d;
+      --ui-inverse-muted: #bed4e8; --ui-footer: #0b1725; --ui-footer-text: #b4c8df;
+      --ui-shadow: 0 7px 25px rgba(0,0,0,.16);
+    }
+    html[data-theme="warm"] {
+      color-scheme: light;
+      --ink: #392f29; --ink-soft: #6b5c51; --pine: #4a453d; --pine-mid: #5c554a;
+      --cream: #f8f3e9; --paper: #fffaf2; --line: #e5d9c7;
+      --mint: #c6deca; --mint-strong: #6e9a89; --gold: #d9a36c;
+      --ui-page: #f8f3e9; --ui-panel: #fffaf2; --ui-panel-alt: #f2e9dc;
+      --ui-ribbon: #f0e6d6; --ui-border: #e4d7c6; --ui-accent: #376f68;
+      --ui-accent-soft: #e0eae1; --ui-icon: #48766e; --ui-muted: #6b5c51;
+      --ui-hero: #f3eadd; --ui-head: #fffaf2; --ui-headtext: #43352b;
+      --ui-inverse: #413b35; --ui-inverse-panel: #585047; --ui-inverse-border: #817468;
+      --ui-inverse-muted: #f0e6d8; --ui-footer: #413b35; --ui-footer-text: #ede1d4;
+      --ui-shadow: 0 4px 18px rgba(91,73,50,.06);
+    }
+    html[data-theme="contrast"] {
+      color-scheme: dark;
+      --ink: #ffffff; --ink-soft: #edf4ff; --pine: #000000; --pine-mid: #171717;
+      --cream: #050505; --paper: #0e0e0e; --line: #dfeaff;
+      --mint: #ffe65a; --mint-strong: #ffe65a; --gold: #ffe65a;
+      --ui-page: #050505; --ui-panel: #0e0e0e; --ui-panel-alt: #090909;
+      --ui-ribbon: #0b0b0b; --ui-border: #dfeaff; --ui-accent: #ffe65a;
+      --ui-accent-soft: #171717; --ui-icon: #ffe65a; --ui-muted: #edf4ff;
+      --ui-hero: #000000; --ui-head: #050505; --ui-headtext: #ffffff;
+      --ui-inverse: #000000; --ui-inverse-panel: #0a0a0a; --ui-inverse-border: #f5f5f5;
+      --ui-inverse-muted: #ffffff; --ui-footer: #000000; --ui-footer-text: #ffffff;
+      --ui-shadow: none;
+    }
+    /* Shared theme rules apply only outside the original Forest option. */
+    html:not([data-theme="forest"]) body { background: var(--ui-page); color: var(--ink); }
+    html:not([data-theme="forest"]) .dark-shell { background: var(--ui-hero); color: var(--ink); }
+    html:not([data-theme="forest"]) .dark-shell::before {
+      background: radial-gradient(circle at 81% 19%, color-mix(in srgb, var(--ui-accent) 12%, transparent), transparent 37%);
+    }
+    html:not([data-theme="forest"]) .dark-shell::after { opacity: .07; }
+    html:not([data-theme="forest"]) .site-header { background: var(--ui-head); border-bottom: 1px solid var(--ui-border); }
+    html:not([data-theme="forest"]) .brand strong { color: var(--ui-headtext); }
+    html:not([data-theme="forest"]) .brand strong span { color: var(--ui-accent) !important; }
+    html:not([data-theme="forest"]) .brand small { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .brand-mark { background: var(--ui-accent-soft); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .brand-mark svg { stroke: var(--ui-icon); }
+    html:not([data-theme="forest"]) .nav a { color: var(--ui-headtext); }
+    html:not([data-theme="forest"]) .nav a:hover, html:not([data-theme="forest"]) .nav a.active { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .nav .nav-cta { background: var(--ui-accent); color: var(--ui-panel); }
+    html[data-theme="messenger-light"] .nav .nav-cta, html[data-theme="warm"] .nav .nav-cta { color: #ffffff; }
+    html:not([data-theme="forest"]) .nav .nav-cta:hover { filter: brightness(1.08); }
+    html:not([data-theme="forest"]) .theme-control { background: var(--ui-panel-alt); border-color: var(--ui-border); color: var(--ui-headtext); }
+    html:not([data-theme="forest"]) .theme-control select { color: var(--ui-headtext); }
+    html:not([data-theme="forest"]) .menu-button { color: var(--ui-headtext); border-color: var(--ui-border); background: var(--ui-panel-alt); }
+    html:not([data-theme="forest"]) .eyebrow.light, html:not([data-theme="forest"]) .eyebrow.dark { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) h1 { color: var(--ink); }
+    html:not([data-theme="forest"]) h1 span { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .hero-lead, html:not([data-theme="forest"]) .hero-note { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .hero-context { color: var(--ink); }
+    html:not([data-theme="forest"]) .btn-primary { background: var(--ui-accent); color: var(--ui-panel); }
+    html[data-theme="messenger-light"] .btn-primary, html[data-theme="warm"] .btn-primary { color: #fff; }
+    html:not([data-theme="forest"]) .btn-outline { color: var(--ui-accent); border-color: var(--ui-accent); background: var(--ui-panel); }
+    html:not([data-theme="forest"]) .btn-outline:hover { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+    html:not([data-theme="forest"]) .btn-ink { background: var(--ui-accent); color: var(--ui-panel); }
+    html[data-theme="messenger-light"] .btn-ink, html[data-theme="warm"] .btn-ink { color: #fff; }
+    html:not([data-theme="forest"]) .hero-card { background: linear-gradient(140deg, var(--ui-inverse-panel), var(--ui-inverse)); border-color: var(--ui-inverse-border); }
+    html:not([data-theme="forest"]) .hero-card-top { color: #f2f8ff; }
+    html:not([data-theme="forest"]) .hero-card-footer strong { color: #f0f8ff; }
+    html:not([data-theme="forest"]) .hero-card-footer small { color: #bfdae8; }
+    html:not([data-theme="forest"]) .hero-card-footer svg { stroke: #bce6ff; }
+    html:not([data-theme="forest"]) .metrics-wrap { background: var(--ui-ribbon); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .metric, html:not([data-theme="forest"]) .metric:first-child { border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .metric p, html:not([data-theme="forest"]) .section-header p, html:not([data-theme="forest"]) .large-copy { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .explain-panel { background: var(--ui-panel-alt); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .flow-node { background: var(--ui-panel); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .flow-node svg, html:not([data-theme="forest"]) .flow-arrow { stroke: var(--ui-icon); }
+    html:not([data-theme="forest"]) .flow-node small, html:not([data-theme="forest"]) .panel-foot { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .panel-foot { border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .explain-copy p, html:not([data-theme="forest"]) .quiet-link { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .quiet-link { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .uses, html:not([data-theme="forest"]) .rooms { background: var(--ui-panel); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .use-card, html:not([data-theme="forest"]) .kit-card, html:not([data-theme="forest"]) .gap-card, html:not([data-theme="forest"]) .room-item, html:not([data-theme="forest"]) details, html:not([data-theme="forest"]) .resource, html:not([data-theme="forest"]) .participate-ways .way {
+      background: var(--ui-panel); border-color: var(--ui-border); box-shadow: var(--ui-shadow);
+    }
+    html:not([data-theme="forest"]) .use-card p, html:not([data-theme="forest"]) .kit-card p, html:not([data-theme="forest"]) .gap-card p, html:not([data-theme="forest"]) .room-item p, html:not([data-theme="forest"]) .rooms-copy p, html:not([data-theme="forest"]) details p, html:not([data-theme="forest"]) .resource small { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .use-card .icon-box, html:not([data-theme="forest"]) .room-label, html:not([data-theme="forest"]) .tag { background: var(--ui-accent-soft); color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .use-card svg, html:not([data-theme="forest"]) .kit-card svg, html:not([data-theme="forest"]) .side-card > svg, html:not([data-theme="forest"]) .way svg { stroke: var(--ui-icon); }
+    html:not([data-theme="forest"]) .step-no { background: var(--ui-accent); color: var(--ui-panel); }
+    html[data-theme="messenger-light"] .step-no, html[data-theme="warm"] .step-no { color: #fff; }
+    html:not([data-theme="forest"]) .step a { text-decoration-color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .side-card, html:not([data-theme="forest"]) .gap-bottom { background: var(--ui-panel-alt); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .side-card p, html:not([data-theme="forest"]) .gap-bottom p { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .gap-bottom strong, html:not([data-theme="forest"]) .way strong { color: var(--ink); }
+    html:not([data-theme="forest"]) .side-card .small-divider { border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .kit, html:not([data-theme="forest"]) .resources { background: var(--ui-ribbon); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .kit-note, html:not([data-theme="forest"]) .participate p, html:not([data-theme="forest"]) .way p { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .coverage { background: var(--ui-inverse); color: #f5faff; }
+    html:not([data-theme="forest"]) .coverage .section-header p { color: var(--ui-inverse-muted); }
+    html:not([data-theme="forest"]) .coverage-card, html:not([data-theme="forest"]) .coverage-notes { background: var(--ui-inverse-panel); border-color: var(--ui-inverse-border); }
+    html:not([data-theme="forest"]) .coverage .btn-outline { color: #f6fbff; border-color: #adcde8; background: transparent; }
+    html:not([data-theme="forest"]) .coverage .btn-outline:hover { background: rgba(255,255,255,.13); }
+    html:not([data-theme="forest"]) .coverage-card .head span, html:not([data-theme="forest"]) .legend-note, html:not([data-theme="forest"]) .fact p, html:not([data-theme="forest"]) .legend { color: var(--ui-inverse-muted); }
+    html:not([data-theme="forest"]) .coverage-notes .fact, html:not([data-theme="forest"]) .fact { border-color: var(--ui-inverse-border); }
+    html:not([data-theme="forest"]) .gap-index { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .participate { background: var(--ui-accent-soft); }
+    html:not([data-theme="forest"]) summary::after { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) details[open] { border-color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .resource:hover { border-color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .resource svg { stroke: var(--ui-icon); }
+    html:not([data-theme="forest"]) footer { background: var(--ui-footer); color: var(--ui-footer-text); }
+    html:not([data-theme="forest"]) footer .brand strong { color: #ffffff; }
+    html:not([data-theme="forest"]) footer .brand small, html:not([data-theme="forest"]) footer .footer-links a { color: var(--ui-footer-text); }
+    html:not([data-theme="forest"]) footer .brand-mark { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); }
+    html:not([data-theme="forest"]) footer .brand-mark svg { stroke: #cce8ff; }
+    html:not([data-theme="forest"]) .footer-bottom { border-color: rgba(255,255,255,.23); color: var(--ui-footer-text); }
+    @media (max-width: 780px) {
+      html:not([data-theme="forest"]) .nav { background: var(--ui-head); border-color: var(--ui-border); box-shadow: var(--ui-shadow); }
+    }
+    @media (max-width: 500px) {
+      html:not([data-theme="forest"]) .metric, html:not([data-theme="forest"]) .metric:first-child { border-bottom-color: var(--ui-border); }
+    }
+    /* Keep the high-contrast palette legible where the design calls for inverted actions. */
+    html[data-theme="contrast"] .nav .nav-cta, html[data-theme="contrast"] .btn-primary, html[data-theme="contrast"] .btn-ink, html[data-theme="contrast"] .step-no { color: #000; }
+    html[data-theme="contrast"] .hero-card { border-width: 2px; }
+    html[data-theme="contrast"] .brand-mark svg { stroke: #ffe65a; }
+    html[data-theme="contrast"] .theme-control select option, html[data-theme="messenger-dark"] .theme-control select option { color: #f0f6ff; background: #152b42; }
+
+    /* Community resource v1.3 additions */
+    .resource-subhead {margin-top:60px;}
+    .legal-section {background: var(--paper); border-block:1px solid var(--line);}
+    .regulatory-box {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(255px,.65fr);gap:30px;padding:30px;border:1px solid var(--line);border-radius:var(--radius);background:#f2f7f2;}
+    .regulatory-box h3 {margin:0 0 10px;}
+    .regulatory-box p {font-size:13.5px;line-height:1.78;color:var(--ink-soft);}
+    .regulatory-box p:last-child {margin-bottom:0;}
+    .reg-links {border-left:1px solid var(--line);padding-left:25px;display:flex;flex-direction:column;gap:13px;}
+    .reg-links strong {font-size:13px;}
+    .reg-links a {font-size:12px;font-weight:650;color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+    .reg-links small {font-size:11px;line-height:1.55;color:var(--ink-soft);}
+    html:not([data-theme="forest"]) .legal-section {background:var(--ui-bg);border-color:var(--ui-border);}
+    html:not([data-theme="forest"]) .regulatory-box {background:var(--ui-panel);border-color:var(--ui-border);}
+    html:not([data-theme="forest"]) .regulatory-box p, html:not([data-theme="forest"]) .reg-links small {color:var(--ui-muted);}
+    html:not([data-theme="forest"]) .reg-links {border-color:var(--ui-border);}
+    html:not([data-theme="forest"]) .reg-links a {color:var(--ink);}
+    @media(max-width:780px) {.regulatory-box {grid-template-columns:1fr;gap:20px;padding:22px;}.reg-links {border-left:0;border-top:1px solid var(--line);padding:20px 0 0;}}
+
+    /* APRSPH-owned / supported deployment inventory within the wider community map */
+    .aprsph-inventory { border: 1px solid #36555a; border-radius: 23px; padding: 27px; margin-bottom: 25px; background: #173238; }
+    .inventory-intro { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(205px, .65fr); gap: 27px; align-items: center; margin-bottom: 21px; }
+    .inventory-kicker { display: block; color: #a5edd0; text-transform: uppercase; font-size: 10px; font-weight: 800; letter-spacing: .13em; margin-bottom: 8px; }
+    .inventory-intro h3 { margin: 0 0 9px; font-size: 24px; color: #f4fff9; }
+    .inventory-intro p { margin: 0; font-size: 13px; color: #c5ded6; line-height: 1.78; }
+    .inventory-side-note { font-size: 12px; line-height: 1.7; color: #d5e8e1; padding: 15px 18px; border-left: 2px solid #87d9b5; background: rgba(255,255,255,.04); border-radius: 0 10px 10px 0; }
+    .node-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+    .node-item { background: rgba(255,255,255,.045); border: 1px solid #426167; border-radius: 12px; padding: 16px 15px; min-width: 0; }
+    .node-item strong { color: #edfff4; font-size: 13px; display: block; overflow-wrap: anywhere; }
+    .node-item span { color: #afcfc4; font-size: 11px; line-height: 1.6; display: block; margin-top: 6px; }
+    .node-planned { border-style: dashed; background: rgba(255,255,255,.025); }
+    .node-planned span { color: #ffd99c; }
+    .inventory-footnote { color: #9ebcb4; font-size: 11px; line-height: 1.7; margin: 16px 0 0; }
+    @media (max-width: 980px) { .node-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 680px) {
+      .aprsph-inventory { padding: 20px 16px; }
+      .inventory-intro { grid-template-columns: 1fr; gap: 15px; }
+      .inventory-intro h3 { font-size: 23px; }
+    }
+    @media (max-width: 400px) { .node-grid { grid-template-columns: 1fr; } }
+    html:not([data-theme="forest"]) .aprsph-inventory { background: var(--ui-inverse-panel); border-color: var(--ui-inverse-border); }
+    html:not([data-theme="forest"]) .node-item { border-color: var(--ui-inverse-border); }
+    html:not([data-theme="forest"]) .inventory-intro p, html:not([data-theme="forest"]) .inventory-footnote, html:not([data-theme="forest"]) .node-item span { color: var(--ui-inverse-muted); }
+    html:not([data-theme="forest"]) .node-planned span { color: #ffdfab; }
+
+    /* Independent operators are shown separately from APRSPH-hosted repeaters. */
+    .community-nodes { background:#14343a; border:1px solid #3b6573; border-radius:18px; padding:20px 24px; margin:0 0 24px; display:flex; gap:28px; align-items:center; justify-content:space-between; }
+    .community-kicker { color:#a9d6f7; text-transform:uppercase; letter-spacing:.11em; font-size:10px; font-weight:800; }
+    .community-nodes h3 { color:#ecf6ff; font-size:18px; margin:8px 0 7px; }
+    .community-nodes p { color:#c8dfe6; font-size:12.5px; line-height:1.7; max-width:700px; margin:0; }
+    .community-place-list { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; min-width:240px; }
+    .community-place-list span { display:inline-block; border:1px solid #76aace; color:#e9f5ff; background:#204a60; border-radius:99px; padding:7px 10px; font-size:11px; white-space:nowrap; }
+    .legend .community { background:#82bbf0; border:1px solid #e1f1ff; }
+    @media(max-width:780px) { .community-nodes { display:block; padding:19px; } .community-place-list { justify-content:flex-start; margin-top:15px; min-width:0; } }
+
+    /* APRSPH MESH contact section, accessible across all appearance themes. */
+    .contact-section { background: var(--cream); border-top: 1px solid var(--line); }
+    .contact-layout { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: 42px; align-items: start; }
+    .contact-intro p { color: var(--ink-soft); font-size: 14px; }
+    .contact-intro a { color: #167b63; text-underline-offset: 3px; font-weight: 750; }
+    .contact-card { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 28px; box-shadow: 0 5px 22px rgba(15,42,48,.04); }
+    .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .contact-field { margin-bottom: 17px; min-width: 0; }
+    .contact-field label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 7px; }
+    .contact-field input, .contact-field select, .contact-field textarea { display: block; width: 100%; border: 1px solid #b8c9c4; border-radius: 10px; background: #fff; color: #142c30; padding: 12px 13px; font: inherit; font-size: 14px; }
+    .contact-field textarea { min-height: 155px; resize: vertical; line-height: 1.55; }
+    .contact-field input:focus-visible, .contact-field select:focus-visible, .contact-field textarea:focus-visible { outline: 3px solid #66bfe9; outline-offset: 2px; }
+    .contact-note { font-size: 11.5px; line-height: 1.65; color: var(--ink-soft); margin: 0 0 17px; }
+    .contact-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .contact-actions button[disabled] { opacity: .7; cursor: wait; }
+    .contact-status { font-size: 12.5px; font-weight: 650; line-height: 1.5; margin-top: 16px; padding: 12px 14px; border-radius: 9px; border: 1px solid transparent; }
+    .contact-status[hidden] { display: none; }
+    .contact-status.success { background: #e5f7ed; color: #13553b; border-color: #a1d8b7; }
+    .contact-status.error { background: #fff0ec; color: #843726; border-color: #ebb2a3; }
+    .contact-hp { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+    html:not([data-theme="forest"]) .contact-section { background: var(--ui-page); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .contact-card { background: var(--ui-panel); border-color: var(--ui-border); box-shadow: var(--ui-shadow); }
+    html:not([data-theme="forest"]) .contact-intro p, html:not([data-theme="forest"]) .contact-note { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .contact-intro a { color: var(--ui-accent); }
+    html:not([data-theme="forest"]) .contact-field input, html:not([data-theme="forest"]) .contact-field select, html:not([data-theme="forest"]) .contact-field textarea { background: var(--ui-panel-alt); border-color: var(--ui-border); color: var(--ink); }
+    html:not([data-theme="forest"]) .contact-field input::placeholder, html:not([data-theme="forest"]) .contact-field textarea::placeholder { color: var(--ui-muted); opacity: .84; }
+    html[data-theme="contrast"] .contact-field input, html[data-theme="contrast"] .contact-field select, html[data-theme="contrast"] .contact-field textarea { border-width: 2px; }
+    html[data-theme="messenger-dark"] .contact-status.success, html[data-theme="contrast"] .contact-status.success { background: #123b2b; color: #eafff1; border-color: #6fd8a1; }
+    html[data-theme="messenger-dark"] .contact-status.error, html[data-theme="contrast"] .contact-status.error { background: #412522; color: #ffe5df; border-color: #f9aca0; }
+    @media (max-width: 780px) { .contact-layout { grid-template-columns: 1fr; gap: 22px; } .contact-card { padding: 22px; } }
+    @media (max-width: 500px) { .contact-grid { grid-template-columns: 1fr; gap: 0; } }
+    .contact-email-fallback { margin: 14px 0 0; }
+    .btn-outline-email { border-color: #8cbaa8; color: #1c6955; background: rgba(255,255,255,.65); }
+    .btn-outline-email:hover { background: #e4f4e9; }
+    html[data-theme="messenger-dark"] .btn-outline-email,
+    html[data-theme="forest"] .btn-outline-email,
+    html[data-theme="contrast"] .btn-outline-email { color: #122e2c; }
+
+    /* Community support */
+    .support-section { background: var(--cream); border-top: 1px solid var(--line); }
+    .support-wrap { display: grid; grid-template-columns: minmax(0,.68fr) minmax(0,1.32fr); gap: 32px; align-items: start; }
+    .support-intro p { color: var(--ink-soft); font-size: 14px; }
+    .support-options { display: grid; grid-template-columns: .88fr 1.12fr; gap: 15px; }
+    .support-card { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 23px; min-width: 0; }
+    .support-card-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; margin-bottom: 15px; }
+    .support-card-head strong { font-size: 17px; }
+    .support-card-head span { font-size: 11px; color: var(--ink-soft); }
+    .support-card p { font-size: 12px; color: var(--ink-soft); }
+    .support-card .btn { margin-bottom: 10px; }
+    .support-wallet { display:flex; gap:13px; align-items: flex-start; }
+    .support-qr { width: 110px; height: 110px; background: white; border: 6px solid white; border-radius: 9px; object-fit: contain; flex: none; }
+    .support-wallet-details { min-width: 0; flex: 1; }
+    .wallet-label { display: block; font-size: 11px; color: var(--ink-soft); margin-bottom: 6px; }
+    .support-wallet code { display:block; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; color: var(--ink); }
+    .wallet-copy { display:inline-flex; padding: 8px 11px; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 750; cursor:pointer; }
+    .wallet-copy:hover { border-color: var(--mint-strong); }
+    .wallet-status { display:block; min-height:1em; margin-top: 4px; font-size: 11px; color: var(--ink-soft); }
+    .wallet-warning { margin: 14px 0 0; line-height: 1.55; }
+    .btn-soft { background: rgba(255,255,255,.65); border-color: rgba(24,74,66,.22); color: #183d34; }
+    html:not([data-theme="forest"]) .support-section { background: var(--ui-page); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .support-card { background: var(--ui-panel); border-color: var(--ui-border); }
+    html:not([data-theme="forest"]) .support-intro p, html:not([data-theme="forest"]) .support-card p, html:not([data-theme="forest"]) .support-card-head span, html:not([data-theme="forest"]) .wallet-label, html:not([data-theme="forest"]) .wallet-status { color: var(--ui-muted); }
+    html:not([data-theme="forest"]) .wallet-copy { background: var(--ui-panel-alt); border-color: var(--ui-border); color: var(--ink); }
+    @media (max-width: 1100px) { .support-wrap { grid-template-columns: 1fr; } }
+    @media (max-width: 780px) { .support-options { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 570px) { .support-options { grid-template-columns: 1fr; } .support-card { padding: 19px; } }
+
+    /* APRSPH MESH Net section v2.3 */
+    .mesh-net-section { background: var(--cream); border-block: 1px solid var(--line); }
+    .mesh-net-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
+    .mesh-net-panel { min-width: 0; padding: 26px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
+    .mesh-net-panel h3 { font-size: 21px; margin: 0 0 12px; }
+    .mesh-net-panel p, .mesh-net-steps { color: var(--ink-soft); font-size: 14px; line-height: 1.73; }
+    .mesh-net-steps { padding-left: 22px; }
+    .mesh-net-steps li { padding-left: 4px; margin: 0 0 10px; }
+    .mesh-net-panel .btn { margin-top: 6px; }
+    .mesh-net-flow { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; margin: 20px 0; }
+    .mesh-net-node { min-width: 0; border: 1px solid var(--line); background: var(--cream); border-radius: 12px; padding: 12px 6px; text-align: center; overflow-wrap: anywhere; }
+    .mesh-net-node svg { display:block; width:24px; height:24px; stroke:#277c5d; margin:0 auto 8px; }
+    .mesh-net-node strong, .mesh-net-node small { display:block; font-size: 12px; }
+    .mesh-net-node small { font-size: 10px; margin-top: 4px; color: var(--ink-soft); }
+    .mesh-net-arrow { color: #277c5d; font-size: 18px; }
+    .mesh-net-apps { display:grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap:15px; margin-top:18px; }
+    .mesh-net-apps .use-card { min-height: 0; }
+    .mesh-net-notice { margin-top:18px; padding:18px 20px; font-size:13px; line-height:1.7; border:1px solid var(--line); border-left:4px solid #277c5d; background:var(--paper); border-radius:10px; }
+    html:not([data-theme="forest"]) .mesh-net-section { background:var(--ui-page); border-color:var(--ui-border); }
+    html:not([data-theme="forest"]) .mesh-net-panel, html:not([data-theme="forest"]) .mesh-net-notice { background:var(--ui-panel); border-color:var(--ui-border); }
+    html:not([data-theme="forest"]) .mesh-net-node { background:var(--ui-panel-alt); border-color:var(--ui-border); }
+    html:not([data-theme="forest"]) .mesh-net-node svg, html:not([data-theme="forest"]) .mesh-net-arrow { color:var(--ui-accent); stroke:var(--ui-icon); }
+    html:not([data-theme="forest"]) .mesh-net-notice { border-left-color:var(--ui-accent); }
+    @media(min-width:781px) { .site-header .inner { gap:18px; } .nav { gap:14px; flex-wrap:wrap; justify-content:flex-end; padding-block:8px; } }
+    @media(max-width:780px) { .mesh-net-layout, .mesh-net-apps { grid-template-columns:1fr; } .mesh-net-panel {padding:20px;} }
+    @media(max-width:360px) { .mesh-net-flow { gap:4px; } .mesh-net-node { padding:10px 3px; } }
+
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M5 16a10 10 0 0 1 14 0M2 12a15 15 0 0 1 20 0M9 20a4 4 0 0 1 6 0M12 22v-1"/></symbol>
+    <symbol id="i-tower" viewBox="0 0 24 24"><path d="M12 3 7 21m5-18 5 18M8.5 16h7M10 10h4M5.5 21h13M5 7a10 10 0 0 0 0 9M19 7a10 10 0 0 1 0 9M2 4a16 16 0 0 0 0 14M22 4a16 16 0 0 1 0 14"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L2 19l3 3 6.3-6.3a5 5 0 0 0 6.4-6.4L14 13l-3-3 3.7-3.7Z"/></symbol>
+    <symbol id="i-school" viewBox="0 0 24 24"><path d="m2 10 10-7 10 7v11H2V10Z M9 21v-7h6v7M2 10h20 M8 6v4 M16 6v4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M20 14v6H4V4h6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12.5 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 12.5 3h.5A8.5 8.5 0 0 1 21 11v.5Z"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2M7 10l-1 4 5-3-1 4"/></symbol>
+    <symbol id="i-location" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  </svg>
+  <div class="dark-shell">
+    <header class="site-header">
+      <div class="container inner">
+        <a href="#top" class="brand" aria-label="APRSPH MESH community guide home">
+          <span class="brand-mark"><img src="aprsph-logo.png" alt="" class="brand-logo" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'"><svg class="brand-fallback" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-tower"/></svg></span>
+          <span><strong>APRSPH <span style="color:#a7f1cd">MESH</span></strong><small>MeshCore community</small></span>
+        </a>
+        <button class="menu-button" id="menuButton" type="button" aria-label="Open navigation" aria-controls="primaryNav" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav class="nav" id="primaryNav" aria-label="Primary navigation">
+          <a href="#who">Use cases</a>
+          <a href="#mesh-net">MESH Net</a>
+          <a href="#coverage">Network</a>
+          <a href="#participate">Contribute</a>
+          <a href="#support">Support</a>
+          <a href="#contact">Contact</a>
+          <a class="nav-cta" href="#join">Get started ↗</a>
+          <div class="theme-control" role="group" aria-label="Website appearance">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18 2 2 0 0 0 2-2c0-.6-.2-1-.5-1.5a2 2 0 0 1 1.5-3.5H17a4 4 0 0 0 4-4 9 9 0 0 0-9-7Z"/><circle cx="7.5" cy="10" r=".9"/><circle cx="12" cy="7" r=".9"/><circle cx="17" cy="10" r=".9"/></svg>
+            <label class="theme-control-label" for="themeSelect">Appearance</label>
+            <select id="themeSelect" aria-label="Choose appearance">
+              <option value="messenger-light">Messenger Light</option>
+              <option value="messenger-dark">Messenger Dark</option>
+              <option value="contrast">High Contrast</option>
+              <option value="warm">Warm / Low Glare</option>
+              <option value="system">Follow device</option>
+              <option value="forest">Original Forest</option>
+            </select>
+          </div>
+
+        </nav>
+      </div>
+    </header>
+    <div id="top" class="hero container">
+      <div>
+        <span class="eyebrow light"><span class="dot"></span> APRSPH MESH · Message Exchange through Signal Hopping</span>
+        <h1>Connecting families. <span>Supporting communities.</span></h1>
+        <p class="hero-lead">An APRSPH initiative supporting the Philippine MeshCore community through repeaters, field testing, and practical off-grid messaging.</p>
+        <p class="hero-context">Exchange short messages directly or through community repeaters without relying on cellular service or internet access. APRSPH contributes its own repeaters and field tests to the wider network supported by independent users and groups such as MeshCoreHamsPH.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#join">How to join <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-outline" href="#coverage">See the local network <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-arrow"/></svg></a>
+        </div>
+        <p class="hero-note"><a href="/meshcore/net/">Explore the public MESH Net log</a> · Daily rolling check-ins on #net.</p>
+        <p class="hero-note">For families, neighborhood groups, students, makers, and anyone curious about communicating off-grid.</p>
+      </div>
+      <div class="hero-card" role="img" aria-label="Illustration of two phone-connected radios communicating through community repeaters. Illustrative only.">
+        <div class="hero-card-top"><span>A message takes a path</span><span class="indicator"><i></i> Illustrative</span></div>
+        <svg class="hero-map" viewBox="0 0 480 325" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="ringGlow"><stop stop-color="#7df3bd" stop-opacity=".2"/><stop offset="1" stop-color="#7df3bd" stop-opacity="0"/></radialGradient>
+          </defs>
+          <circle cx="235" cy="160" r="145" fill="url(#ringGlow)"/>
+          <g fill="none" stroke="#79b5a8" stroke-opacity=".18" stroke-width="1"><circle cx="235" cy="160" r="63"/><circle cx="235" cy="160" r="113"/><circle cx="235" cy="160" r="153"/><path d="M20 160h440M235 7v306" stroke-dasharray="3 7"/></g>
+          <path d="M63 255 178 122 288 170 418 73" fill="none" stroke="#9bf0c2" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 9" opacity=".88"/>
+          <path d="M63 255 178 122 288 170 418 73" fill="none" stroke="#96f2c1" stroke-width="13" stroke-linecap="round" opacity=".07"/>
+          <g font-family="inherit" text-anchor="middle">
+            <g transform="translate(63 255)"><circle r="32" fill="#285c59" stroke="#b6efcb" stroke-width="1.7"/><rect x="-8" y="-14" width="16" height="28" rx="3" fill="none" stroke="#ceffe2" stroke-width="2"/><path d="M-3 8h6" stroke="#ceffe2" stroke-width="2"/><text y="49" fill="#dbf6e9" font-size="12" font-weight="700">Your radio</text></g>
+            <g transform="translate(178 122)"><circle r="29" fill="#255955" stroke="#94e6ba" stroke-width="1.5"/><path d="m-7 13 7-30 7 30M-4 2H4M-9 14H9" stroke="#d5ffe8" stroke-width="2" fill="none"/><path d="M-13-7q-7-8 0-16M13-7q7-8 0-16" stroke="#aaf5ce" stroke-width="1.7" fill="none"/><text y="44" fill="#caeee0" font-size="12" font-weight="700">Repeater</text></g>
+            <g transform="translate(288 170)"><circle r="29" fill="#255955" stroke="#94e6ba" stroke-width="1.5"/><path d="m-7 13 7-30 7 30M-4 2H4M-9 14H9" stroke="#d5ffe8" stroke-width="2" fill="none"/><path d="M-13-7q-7-8 0-16M13-7q7-8 0-16" stroke="#aaf5ce" stroke-width="1.7" fill="none"/><text y="46" fill="#caeee0" font-size="12" font-weight="700">Repeater</text></g>
+            <g transform="translate(418 73)"><circle r="32" fill="#285c59" stroke="#b6efcb" stroke-width="1.7"/><rect x="-8" y="-14" width="16" height="28" rx="3" fill="none" stroke="#ceffe2" stroke-width="2"/><path d="M-3 8h6" stroke="#ceffe2" stroke-width="2"/><text y="48" fill="#dbf6e9" font-size="12" font-weight="700">Family</text></g>
+          </g>
+          <rect x="163" y="266" rx="10" width="150" height="34" fill="#133436" stroke="#4f8176"/><text x="238" y="287" fill="#beefd8" text-anchor="middle" font-family="inherit" font-size="11" font-weight="700">LoRa · message relays</text>
+        </svg>
+        <div class="hero-card-footer">
+          <svg fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-radio"/></svg>
+          <span><strong>Community infrastructure, shared possibilities</strong><small>Actual reach depends on radios, terrain, antennas, power, and a working path.</small></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="metrics-wrap" aria-label="Field-test highlights">
+    <div class="container metrics">
+      <div class="metric"><strong>20+ km</strong><p>Demonstrated family messaging over several radio hops</p></div>
+      <div class="metric"><strong>NCR + Rizal</strong><p>Community field tests and installations across multiple areas</p></div>
+      <div class="metric"><strong>More ways to connect</strong><p>Repeater coverage can expand as new community nodes join</p></div>
+    </div>
+  </div>
+  <main id="main">
+    <section class="section sm" id="about">
+      <div class="container explain-grid">
+        <div class="explain-panel">
+          <div class="explain-flow" aria-label="Phone to LoRa radio, via repeaters, to another LoRa radio">
+            <div class="flow-node"><svg fill="none" stroke-width="1.7"><use href="#i-phone"/></svg><strong>Your phone</strong><small>Send a message</small></div>
+            <svg class="flow-arrow" fill="none" stroke-width="2"><use href="#i-arrow"/></svg>
+            <div class="flow-node"><svg fill="none" stroke-width="1.7"><use href="#i-tower"/></svg><strong>LoRa radios</strong><small>Signal hops</small></div>
+            <svg class="flow-arrow" fill="none" stroke-width="2"><use href="#i-arrow"/></svg>
+            <div class="flow-node"><svg fill="none" stroke-width="1.7"><use href="#i-phone"/></svg><strong>Another person</strong><small>Receives text</small></div>
+          </div>
+          <p class="panel-foot">Use a compatible radio with your phone, or a supported standalone device. Where repeaters can hear one another, they can extend the route.</p>
+        </div>
+        <div class="explain-copy">
+          <span class="eyebrow dark"><span class="dot"></span> Simple radio messaging</span>
+          <h2>How it works</h2>
+          <p>MeshCore lets compatible LoRa radios exchange short text messages. A message can travel directly or through repeaters that help it reach farther.</p>
+          <p>With charged radios and reachable repeaters, messages can continue moving during mobile-network or power outages. Most APRSPH repeaters use batteries and solar charging, helping them operate without grid electricity.</p>
+          <a class="quiet-link" href="#join">Get started <svg fill="none" stroke-width="1.8"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <!-- APRSPH MESH NET SECTION v2.3 -->
+    <section class="section sm mesh-net-section" id="mesh-net" aria-labelledby="mesh-net-title">
+      <div class="container">
+        <div class="section-header"><span class="eyebrow dark"><span class="dot"></span> Community check-ins and gateway experiments</span><h2 id="mesh-net-title">APRSPH MESH Net</h2><p>Our public MeshCore net connects radio check-ins with an online log. It gives participants a place to practice, see which messages reached a listening gateway, and learn more about the network.</p></div>
+        <div class="mesh-net-layout">
+          <div class="mesh-net-panel">
+            <h3>Join the daily rolling net</h3>
+            <ol class="mesh-net-steps"><li>Add the public hashtag channel <strong>#net</strong> in your MeshCore app or supported device.</li><li>Send a short check-in using your usual station name or callsign. Any message received on #net counts toward the net; no website registration is required.</li><li>Visit the public log to see received messages and reception details. A missing entry does not necessarily mean your radio message failed to reach other participants.</li></ol>
+            <p>The net day begins at <strong>0000 UTC (8 AM Philippine time)</strong>. Browse daily logs or monthly archives, search displayed callsigns or station names, sort messages, and choose your preferred display time zone and appearance. The net periods remain based on UTC.</p>
+            <a class="btn btn-ink" href="/meshcore/net/">Open MESH Net <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </div>
+          <div class="mesh-net-panel">
+            <h3>From radio to the web</h3>
+            <p>MeshBot is our experimental gateway firmware. A Heltec V4 running MeshBot can listen to the designated public channel and send received records to the APRSPH website over Wi-Fi and HTTPS, without a dedicated computer or phone at the gateway.</p>
+            <div class="mesh-net-flow" aria-label="A radio message travels directly or through repeaters to a listening MeshBot gateway, then over the internet to the public net log">
+              <div class="mesh-net-node"><svg fill="none" stroke-width="1.7" aria-hidden="true"><use href="#i-chat"/></svg><strong>#net message</strong><small>LoRa radio</small></div><span class="mesh-net-arrow" aria-hidden="true">→</span>
+              <div class="mesh-net-node"><svg fill="none" stroke-width="1.7" aria-hidden="true"><use href="#i-tower"/></svg><strong>MeshBot</strong><small>Direct or via repeaters</small></div><span class="mesh-net-arrow" aria-hidden="true">→</span>
+              <div class="mesh-net-node"><svg fill="none" stroke-width="1.7" aria-hidden="true"><use href="#i-out"/></svg><strong>Web log</strong><small>Wi-Fi / HTTPS</small></div>
+            </div>
+            <p>Gateways can buffer a limited number of records during Internet interruptions and upload them after connectivity returns. Multiple listeners can report the same message; the server keeps one message with separate reception reports.</p>
+            <p>Radio messaging itself does not need the Internet. The online log depends on gateway reception, power, connectivity, and server availability.</p>
+            <a class="quiet-link" href="https://github.com/jangelor/meshbot" target="_blank" rel="noopener noreferrer">Explore the MeshBot project <svg fill="none" stroke-width="1.8" aria-hidden="true"><use href="#i-out"/></svg></a>
+          </div>
+        </div>
+        <div class="mesh-net-apps">
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8" aria-hidden="true"><use href="#i-people"/></svg></div><h3>Community participation</h3><p>Make routine check-ins, discover other stations, and practice using the mesh before you need it.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8" aria-hidden="true"><use href="#i-map"/></svg></div><h3>Network experiments</h3><p>Compare reported hop counts, repeater path hashes, and reception measurements across listeners. Signal strength and SNR describe reception at the gateway, not every link along a route.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Contingency and EmComm exercises</h3><p>Explore volunteer check-ins, non-sensitive situation reports, and field coordination when normal connectivity is disrupted. Dedicated incident dashboards and private reporting remain future possibilities.</p></article>
+        </div>
+        <div class="mesh-net-notice"><strong>Public channel, public log.</strong> Messages on #net and their reception metadata may be published and archived online. Display names and callsigns are self-reported, not authenticated identities. Do not post sensitive information, precise personal locations, medical details, or private incident reports. The gateway is configured for the designated public channel; private messages and private channels are not included in this public log. This is an experimental supplementary communications service, not a monitored emergency dispatch service or a guarantee of delivery.</div>
+      </div>
+    </section>
+    <section class="section sm uses" id="who">
+      <div class="container">
+        <div class="section-header"><span class="eyebrow dark"><span class="dot"></span> Practical ways to use the mesh</span><h2>What can you use it for?</h2><p>Start with everyday check-ins, learn the network, and explore what radio can do without cell service.</p></div>
+        <div class="use-grid">
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8"><use href="#i-people"/></svg></div><h3>Family check-ins</h3><p>Send “arrived safely,” “on my way,” or “please check in” between homes, school areas, and familiar locations.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8"><use href="#i-shield"/></svg></div><h3>Contingency communications</h3><p>Practice check-ins and alternative message routes when electricity, mobile networks, or internet access are disrupted.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8"><use href="#i-people"/></svg></div><h3>Community coordination</h3><p>Share updates through public or private group channels, including neighborhood and special-interest conversations.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8"><use href="#i-school"/></svg></div><h3>Students and STEM</h3><p>Explore radio waves, electronics, programming, antennas, and solar power through practical experiments.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8"><use href="#i-tool"/></svg></div><h3>Hobbyists and builders</h3><p>Experiment with antennas, firmware, solar power, and long-range links. It's a fun way to learn by doing.</p></article>
+          <article class="use-card"><div class="icon-box"><svg fill="none" stroke-width="1.8"><use href="#i-location"/></svg></div><h3>Outdoors and activities</h3><p>Test short text messaging at campsites, events, or locations with little or no cellular reception.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="section sm" id="join">
+      <div class="container">
+        <div class="section-header"><span class="eyebrow dark"><span class="dot"></span> Three steps</span><h2>Join the conversation</h2><p>Start with a phone-connected LoRa radio or a supported all-in-one device. Both can exchange messages over the mesh.</p></div>
+        <div class="join-wrap">
+          <ol class="steps">
+            <li class="step"><span class="step-no">01</span><div><h3>Get a supported radio</h3><p>Choose a phone-connected radio, such as a compatible Heltec or RAK WisBlock, or an all-in-one handheld such as the LilyGO T-Deck Plus with supported standalone firmware. A phone alone cannot transmit LoRa messages.</p></div></li>
+            <li class="step"><span class="step-no">02</span><div><h3>Install and configure</h3><p>Use the <a href="https://meshcore.io/flasher" target="_blank" rel="noopener noreferrer">MeshCore flasher</a> to select firmware for your exact device. Phone-connected radios need an app; standalone handhelds can work without one. Match local network settings and follow NTC requirements.</p></div></li>
+            <li class="step"><span class="step-no">03</span><div><h3>Find others and test</h3><p>Discover nearby nodes, send a short message, and confirm it arrived. Test from the locations where you expect to use the network.</p></div></li>
+          </ol>
+          <aside class="side-card" id="regulations">
+            <span class="tag">Philippine radio rules</span>
+            <svg fill="none" stroke-width="1.8"><use href="#i-shield"/></svg>
+            <h3>Check before transmitting</h3>
+            <p>LoRa equipment is subject to NTC rules on frequency, power, equipment approval, and potentially registration or licensing. MeshCore is separate from amateur radio; a ham license does not automatically authorize other frequencies or devices.</p>
+            <a class="quiet-link" href="https://region7.ntc.gov.ph/information/laws-rules-and-regulations/memorandum-circulars/low-power-equipment/" target="_blank" rel="noopener noreferrer">NTC low-power equipment rules <svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+            <div class="small-divider"></div>
+            <h3>Built for learning, too</h3>
+            <p>MeshCore is an approachable way for students and hobbyists to explore wireless networks, antennas, and off-grid power.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="section coverage" id="coverage">
+      <div class="container">
+        <div class="section-header"><span class="eyebrow light"><span class="dot"></span> Community field notes · November 2026</span><h2>A network that can keep growing</h2><p>APRSPH and independent operators maintain repeaters across Metro Manila and Rizal. New sites can improve local reach and provide additional paths, subject to field testing.</p></div>
+        <div class="aprsph-inventory" id="aprsph-repeaters">
+        <div class="inventory-intro">
+          <div>
+            <span class="inventory-kicker">APRSPH's contribution to the mesh</span>
+            <h3>APRSPH MESH repeaters</h3>
+            <p>Our own sites contribute to the wider community network. APRSPH also supports MeshCoreHamsPH and other independent users.</p>
+          </div>
+          <div class="inventory-side-note">APRSPH MESH identifies our repeater deployments and experiments, not the wider community’s infrastructure.</div>
+        </div>
+        <div class="node-grid" aria-label="APRSPH-operated or supported repeater inventory">
+          <div class="node-item"><strong>DX1R-DX1ARM-RPT-2</strong><span>Mountaintop repeater</span></div>
+          <div class="node-item"><strong>APRSPH Antipolo</strong><span>Rizal</span></div>
+          <div class="node-item"><strong>APRSPH Eastwood</strong><span>Quezon City</span></div>
+          <div class="node-item"><strong>APRSPH Mandaluyong</strong><span>Mandaluyong City</span></div>
+          <div class="node-item"><strong>APRSPH BGC</strong><span>Taguig City</span></div>
+          <div class="node-item"><strong>APRSPH Binangonan</strong><span>Rizal</span></div>
+          <div class="node-item"><strong>APRSPH QC</strong><span>New Balara, Quezon City</span></div>
+          <div class="node-item"><strong>APRSPH New Manila</strong><span>Quezon City</span></div>
+          <div class="node-item node-planned"><strong>APRSPH Manila</strong><span>Planned deployment</span></div>
+        </div>
+        <p class="inventory-footnote">Inventory, not a live status report. Manila is planned.</p>
+      </div>
+      <div class="community-nodes" aria-label="Independently operated community repeater areas">
+        <div>
+          <span class="community-kicker">Part of the wider Philippine MeshCore community</span>
+          <h3>Other community repeaters</h3>
+          <p>Independent community repeaters also operate in <strong>Caloocan</strong>, <strong>Project 4, Quezon City</strong>, and <strong>Marikina</strong>. APRSPH does not operate these sites.</p>
+        </div>
+        <div class="community-place-list" aria-label="Independent repeater areas"><span>Caloocan</span><span>Project 4, QC</span><span>Marikina</span></div>
+      </div>
+      <div class="coverage-grid">
+          <div class="coverage-card">
+            <div class="head"><strong>Network activity by area</strong><span>Schematic, not geographical coordinates</span></div>
+            <svg class="coverage-map" viewBox="0 0 720 480" role="img" aria-labelledby="mapTitle mapDesc" xmlns="http://www.w3.org/2000/svg">
+              <title id="mapTitle">Illustrative MeshCore network area schematic</title>
+              <desc id="mapDesc">Illustrative areas of MeshCore activity: APRSPH repeaters in Antipolo, Eastwood, Mandaluyong, BGC, Binangonan, QC-New Balara and New Manila, plus DX1R-DX1ARM-RPT-2 mountaintop repeater; independently operated community repeaters in Caloocan, Project 4 and Marikina; APRSPH Manila planned. The lines are schematic, not live routing paths.</desc>
+              <defs><pattern id="mapGrid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#6a9c94" opacity=".13" stroke-width="1"/></pattern></defs>
+              <rect width="720" height="480" rx="12" fill="url(#mapGrid)"/>
+              <path d="M23 30Q87 14 156 40t142 3q64-16 122 21t148 4q73-13 127 21v331q-82-37-151-16t-142-10q-73-29-132 0t-121-7q-63-29-126-12Z" fill="#1f4b4b" opacity=".42" stroke="#4d7f72" stroke-dasharray="3 8"/>
+              <text x="106" y="101" fill="#4c9991" font-family="inherit" font-size="23" font-weight="800" opacity=".42" letter-spacing=".12em">NCR</text>
+              <text x="557" y="310" fill="#4c9991" font-family="inherit" font-size="23" font-weight="800" opacity=".42" letter-spacing=".12em">RIZAL</text>
+              <g stroke="#83f1bc" fill="none" stroke-linecap="round" opacity=".75"><path d="M540 191 594 89" stroke-width="2.6"/><path d="M540 191 404 178" stroke-width="2.5"/><path d="M404 178 285 265" stroke-width="1.5" stroke-dasharray="5 8" opacity=".5"/><path d="M285 265 594 89" stroke-width="1.5" stroke-dasharray="5 8" opacity=".42"/></g>
+              <g fill="none" stroke="#b7f8d3" opacity=".22"><circle cx="540" cy="191" r="52"/><circle cx="594" cy="89" r="42"/><circle cx="404" cy="178" r="39"/><circle cx="285" cy="265" r="35"/></g>
+              <g font-family="inherit" font-size="12.5" fill="#e9fff2" font-weight="700">
+                <g><circle cx="594" cy="89" r="7" fill="#57e5ad" stroke="#0f2c2e" stroke-width="3"/><text x="574" y="69" text-anchor="end">Mountaintop</text></g>
+                <g><circle cx="540" cy="191" r="7" fill="#57e5ad" stroke="#0f2c2e" stroke-width="3"/><text x="558" y="188">Antipolo</text></g>
+                <g><circle cx="404" cy="178" r="7" fill="#57e5ad" stroke="#0f2c2e" stroke-width="3"/><text x="393" y="156" text-anchor="end">Eastwood · QC</text></g>
+                <g><circle cx="285" cy="265" r="7" fill="#57e5ad" stroke="#0f2c2e" stroke-width="3"/><text x="273" y="286" text-anchor="end">Mandaluyong</text></g>
+                <g><circle cx="147" cy="139" r="6" fill="#82bbf0" stroke="#e1f1ff" stroke-width="2"/><text x="131" y="123" text-anchor="end">Caloocan</text></g>
+                <g><circle cx="363" cy="91" r="6" fill="#82bbf0" stroke="#e1f1ff" stroke-width="2"/><text x="384" y="74">Project 4</text></g>
+                <g><circle cx="483" cy="268" r="6" fill="#82bbf0" stroke="#e1f1ff" stroke-width="2"/><text x="465" y="292" text-anchor="end">Marikina</text></g>
+                <g><circle cx="275" cy="114" r="6" fill="#ffcf84" stroke="#0f2c2e" stroke-width="3"/><text x="260" y="94" text-anchor="end">APRSPH New Manila</text></g>
+                <g><circle cx="383" cy="344" r="6" fill="#ffcf84" stroke="#0f2c2e" stroke-width="3"/><text x="400" y="362">BGC</text></g>
+                <g><circle cx="220" cy="208" r="6" fill="#ffcf84" stroke="#0f2c2e" stroke-width="3"/><text x="202" y="226" text-anchor="end">Quezon City</text></g>
+                <g><circle cx="179" cy="367" r="7" fill="#17383c" stroke="#c8e7d4" stroke-dasharray="3 3" stroke-width="1.8"/><text x="163" y="387" text-anchor="end" fill="#b2d0c4">Manila · proposed</text></g>
+                <g><circle cx="593" cy="398" r="6" fill="#ffcf84" stroke="#0f2c2e" stroke-width="3"/><text x="575" y="423" text-anchor="end" fill="#ffe3a9">Binangonan · developing</text></g>
+              </g>
+              <rect x="17" y="435" width="271" height="28" rx="6" fill="#15363a" stroke="#416765"/><text x="29" y="454" fill="#b8d7cd" font-family="inherit" font-size="10.5">Some links shown for illustration, not routing data</text>
+            </svg>
+            <div class="legend"><span><i></i> APRSPH tested link / node</span><span><i class="new"></i> APRSPH newer / developing</span><span><i class="community"></i> Independent community</span><span><i class="planned"></i> APRSPH planned</span></div>
+            <p class="legend-note">Schematic only, without exact station positions or live status. Blue markers identify community-operated repeaters outside APRSPH. Lines illustrate APRSPH field-tested relationships, not verified routing paths for every node.</p>
+          </div>
+          <aside class="coverage-notes">
+            <h3>Recent observations</h3>
+            <div class="fact"><strong>Antipolo ↔ mountaintop</strong><p>Two-way connectivity improved after repositioning the Antipolo node and antenna for a clearer radio path.</p></div>
+            <div class="fact"><strong>Antipolo ↔ Eastwood</strong><p>Direct communication reported after additional positioning work, creating another potential path within the wider mesh.</p></div>
+            <div class="fact"><strong>Cross-city family messaging</strong><p>Messages exchanged over approximately 20 km or more using a combination of repeaters toward Metro Manila.</p></div>
+            <div class="fact"><strong>Community repeaters across NCR and Rizal</strong><p>APRSPH has deployments in BGC, Binangonan, QC–New Balara, and New Manila, alongside its other listed repeaters. Independent participants operate community repeaters in Caloocan, Project 4, and Marikina. These are not APRSPH installations. Link availability varies and requires field verification.</p></div>
+            <div class="fact"><strong>Battery and solar-backed APRSPH repeaters</strong><p>Most APRSPH repeaters use batteries and solar charging. These can remain available during a grid outage, provided the batteries have enough charge and radio links remain usable.</p></div>
+            <a class="btn btn-outline" href="https://map.meshcore.io/" target="_blank" rel="noopener noreferrer">Open community MeshCore map <svg fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="participate" id="participate">
+      <div class="container participate-inner">
+        <div>
+          <span class="eyebrow dark"><span class="dot"></span> The community grows with each contribution</span>
+          <h2>Help the mesh grow.</h2>
+          <p>Many nodes are run by independent enthusiasts. APRSPH supports the wider MeshCore community by deploying repeaters, testing paths, and sharing field results. Most APRSPH repeaters run on batteries with solar charging, allowing them to keep working without grid power.</p>
+          <p>One well-placed repeater or useful coverage report can make a difference, though every link needs testing.</p>
+          <div class="actions"><a class="btn btn-ink" href="#contact">Get involved <svg fill="none" stroke-width="1.8"><use href="#i-arrow"/></svg></a><a class="btn btn-soft" href="#support">Help fund equipment</a></div>
+        </div>
+        <div class="participate-ways">
+          <div class="way"><svg fill="none" stroke-width="1.7"><use href="#i-tower"/></svg><strong>Host a repeater</strong><p>Offer an elevated site, safe installation, and reliable power.</p></div>
+          <div class="way"><svg fill="none" stroke-width="1.7"><use href="#i-location"/></svg><strong>Share field reports</strong><p>Tell us where messages work, and where they do not.</p></div>
+          <div class="way"><svg fill="none" stroke-width="1.7"><use href="#i-tool"/></svg><strong>Help build</strong><p>Contribute firmware, antennas, power systems, or documentation.</p></div>
+          <div class="way"><svg fill="none" stroke-width="1.7"><use href="#i-people"/></svg><strong>Bring your family or group</strong><p>Practice check-ins and help identify local coverage needs.</p></div>
+        </div>
+      </div>
+    </section>
+    <section class="section sm support-section" id="support">
+      <div class="container support-wrap">
+        <div class="support-intro"><span class="eyebrow dark"><span class="dot"></span> Community-supported infrastructure</span><h2>Help keep APRSPH MESH running</h2><p>Contributions help APRSPH buy and maintain repeaters, antennas, batteries, solar equipment, and other supplies used in community experiments and network coverage work. Participation and access remain free.</p><p>Support is voluntary. We also appreciate donated equipment, host sites, field testing, and technical help.</p></div>
+        <div class="support-options">
+          <div class="support-card">
+            <div class="support-card-head"><strong>Buy Me a Coffee</strong><span>One-time support</span></div>
+            <p>Help cover hardware and upkeep.</p>
+            <a class="btn btn-ink" href="https://buymeacoffee.com/n2rac" target="_blank" rel="noopener noreferrer">Support via coffee <svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+            <a class="quiet-link" href="https://www.paypal.me/jangelor" target="_blank" rel="noopener noreferrer">Or contribute via PayPal <svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          </div>
+          <div class="support-card support-crypto">
+            <div class="support-card-head"><strong>USDT</strong><span>Ethereum · ERC-20 only</span></div>
+            <div class="support-wallet">
+              <img class="support-qr" alt="QR code containing APRSPH USDT ERC-20 wallet address" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAK8AAACvCAIAAAAE8BkiAAADRElEQVR42u3dS27DMBAEUSnI/a/s7L0QQsz0kHFebW3LklAYNvi9X6/XBVzXdV1fXgHYADaADWAD2AA2gA1gA9gANoANYAPYgIP4Xvr2fd8zt/U8zl65jcYrv13q+bdLXx57k2oD2AA2gA0YSZGVhJLLp5Vg2JjmKjnxkDepNoANYAPYgJEUWckvuVU9b7dR+aOlYNj4v7vepNoANoANYAN2pMgxGsNdblS6MVSqDWAD2AA2QIrsoBLQln679OVdMx/VBrABbAAb8MdT5Ngg9VjkzOXTXW9SbQAbwAawAQekyF3dbc+9fo3Rr7EvMrfqXG0AG8AGsAEbuD/v7JqluY2VK3/eq1MbwAawAWxAJkU2TipsXMdS6ebLhcrKAxrRhpYCbAAbcDrBnX4qMxDHdvDOjTs3Xiq3IkhtABvABrABO1Lk2BY7Syx181Ue4e3T3Lk3lcdXG8AGsAFsQIQ7tzl246j00v9WQmXj4zfextjguNoANoANYAN+S+kc7cYz/3K/bdwbPHekTGUxuNoANoANYAOOT5FjwXApvuUW+TSm5sq7yk2EVBvABrABbMABKbIxJz5PonxmrMcwd6ldu6yrDWAD2AA2IJMiz+xBq6x3riTB3OmJS5fSFwktBdgANmADd66bLxeUlrJtY9bb9fiVTK0vEloKsAFsQIRSX2QlZDVOOWxMoJUrj+3fvvQIagPYADaADYgQPLtm7T5iB0mP7Wc+9jZyWyipDWAD2AA2IJMic8FwbH332GDxWAKVIqGlABvABhyfIsdGeBsz5hK5t5HDruPQUoANYAM20DkvstKhtusA60MWFzX+kdoANoANYAPOS5G7+tcqGbNxRDs383EpnucW26gNYAPYADYgkyLHUtVS5toVwca6Jiu3YUQbWgqwAWzAeSmykqoO2d87t2P525cbu3Gdow0tBdgANuCzUmSOxu0jK/k0lzGXEqiza6ClABvABkiRvyPXgbgUKhs7AXOH81ijDS0F2AA24K+lyNxI6yF3lTtb0Tna0FKADWAD/lOKHFuynds5/DnNLfUYVhYIjZ1xqDaADWAD2ICmfHZmByLUBrABbAAbwAawAWwAG8AGsAFsABvABrAB/54fS5s+dvyklBEAAAAASUVORK5CYII=" loading="lazy" width="110" height="110">
+              <div class="support-wallet-details"><span class="wallet-label">Wallet address</span><code id="usdtWallet">0xc2339f5443738e35f8139d18256f26f36f56312f</code><button class="wallet-copy" type="button" id="copyWallet" aria-label="Copy USDT ERC-20 wallet address">Copy address</button><span class="wallet-status" id="walletCopyStatus" aria-live="polite"></span></div>
+            </div>
+            <p class="wallet-warning">Send USDT on <strong>Ethereum (ERC-20) only</strong>. Verify the address and network in your wallet before sending. Blockchain transfers cannot be reversed.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section sm" id="faq">
+      <div class="container faq-grid">
+        <div class="section-header"><span class="eyebrow dark"><span class="dot"></span> Quick answers</span><h2>Good to know</h2></div>
+        <div class="faq-list">
+          <details><summary>Will MeshCore work without mobile data?</summary><p>Yes. Messages travel over LoRa radio rather than cellular data or the internet. A phone can connect to a companion radio over Bluetooth, or you can use a compatible standalone radio.</p></details>
+          <details><summary>Will it work during a blackout?</summary><p>Yes, as long as the sending and receiving radios, and every repeater needed for the route, have power. Most APRSPH repeaters have batteries and solar charging. Your phone also needs battery power if you use a phone-connected radio.</p></details>
+          <details><summary>How far can I send a message?</summary><p>It depends on terrain, buildings, antennas, and reachable repeaters. We have tested multi-hop conversations over 20 km, but not every address within that distance has coverage.</p></details>
+          <details><summary>Is messaging private and encrypted?</summary><p>Direct messages are end-to-end encrypted. Private group channels use a secret key shared among members. Public channels and hashtag channels are meant for open conversations: a hashtag's key can be derived from its name, so it is not private. Do not share sensitive information in public or hashtag channels.</p></details>
+          <details><summary>Can we create group chats?</summary><p>Yes. MeshCore supports public channels, topic-based hashtag channels, and private channels for people who share a secret key. Public and password-protected room servers can also be configured for messages that remain available for a limited time.</p></details>
+          <details><summary>Does MESH Net log private messages?</summary><p>No. This public logger is configured for #net, a public hashtag channel. Messages and reception metadata on #net can appear online. Do not share confidential information there.</p></details>
+          <details><summary>Does MeshCore need a gateway to work?</summary><p>No. Radios communicate directly or through repeaters without Internet access. MeshBot adds an optional Internet log for designated public messages. A gateway outage does not by itself stop radio-to-radio messaging.</p></details>
+          <details><summary>Is MeshCore part of amateur radio?</summary><p>MeshCore and APRS are different systems. Many local radio amateurs enjoy MeshCore as part of their communications toolkit, but it is a separate network subject to applicable NTC requirements.</p></details>
+        </div>
+      </div>
+    </section>
+    <section class="section sm resources" id="resources">
+      <div class="container">
+        <div class="section-header"><span class="eyebrow dark"><span class="dot"></span> Explore the APRSPH ecosystem</span><h2>More from APRSPH</h2><p>APRSPH also maintains separate APRS services and community resources.</p></div>
+        <div class="resource-grid">
+          <a class="resource" href="/meshcore/net/"><span><strong>APRSPH MESH Net</strong><small>Public MeshCore check-ins, reception reports and archives</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://aprsph.net/" target="_blank" rel="noopener noreferrer"><span><strong>APRSPH home and net log</strong><small>About APRS, how to check in, current activity</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://aprsph.net/messenger/" target="_blank" rel="noopener noreferrer"><span><strong>APRSPH Messenger</strong><small>Separate APRS-IS web messenger and community chat</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://aprsph.net/archive/" target="_blank" rel="noopener noreferrer"><span><strong>Net archives</strong><small>Browse historical APRSPH messages and check-ins</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://aprsph.net/aprsthursday/" target="_blank" rel="noopener noreferrer"><span><strong>#APRSThursday</strong><small>Community check-ins and past activity</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://aprsph.net/radiogram/" target="_blank" rel="noopener noreferrer"><span><strong>Radiogram</strong><small>Related APRSPH radio messaging resource</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://aprsph.net/meshcore/" aria-current="page"><span><strong>MeshCore community guide</strong><small>Hosted and maintained by APRSPH</small></span><svg fill="none" stroke-width="1.8"><use href="#i-radio"/></svg></a>
+        </div>
+        <div class="section-header resource-subhead"><span class="eyebrow dark"><span class="dot"></span> Hardware, firmware, and mapping</span><h2>MeshCore tools</h2><p>Helpful documentation, mapping, and software tools.</p></div>
+        <div class="resource-grid">
+          <a class="resource" href="https://meshcore.io/docs" target="_blank" rel="noopener noreferrer"><span><strong>MeshCore documentation</strong><small>Protocol, setup and app information</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://meshcore.io/flasher" target="_blank" rel="noopener noreferrer"><span><strong>Firmware flasher</strong><small>Choose supported hardware and firmware</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://map.meshcore.io/" target="_blank" rel="noopener noreferrer"><span><strong>MeshCore node map</strong><small>Community-listed nodes; not guaranteed coverage</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://analyzer.meshmapper.net/?iata=MNL&amp;tab=Channels&amp;hash=673940c37459fc41" target="_blank" rel="noopener noreferrer"><span><strong>Manila channel activity</strong><small>External MeshMapper analyzer</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://github.com/meshcore-dev/MeshCore" target="_blank" rel="noopener noreferrer"><span><strong>MeshCore source code</strong><small>Official open-source project</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://github.com/jangelor/meshbot" target="_blank" rel="noopener noreferrer"><span><strong>MeshBot project</strong><small>Experimental MeshCore bot and public-channel gateway firmware</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+          <a class="resource" href="https://github.com/jangelor/faketec-meshcore-ui" target="_blank" rel="noopener noreferrer"><span><strong>Community firmware experiments</strong><small>APRSPH contributor's Faketec modifications</small></span><svg fill="none" stroke-width="1.8"><use href="#i-out"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section contact-section" id="contact">
+      <div class="container contact-layout">
+        <div class="contact-intro">
+          <span class="eyebrow dark"><span class="dot"></span> Get in touch</span>
+          <h2>Contact APRSPH MESH</h2>
+          <p>Want to join, host a repeater, report reception, or contribute equipment? Contact APRSPH.</p>
+          <p>For general inquiries, you can write directly to <a href="mailto:info@aprsph.net">info@aprsph.net</a>.</p>
+          <p class="contact-note">This reaches APRSPH only, not every community operator. Not for emergency requests. Please do not send passwords or radio keys.</p>
+        </div>
+        <form class="contact-card" id="meshContactForm" action="api/contact" method="post" accept-charset="utf-8">
+          <div class="contact-grid">
+            <div class="contact-field"><label for="contactName">Name <span aria-hidden="true">*</span></label><input id="contactName" name="name" type="text" autocomplete="name" maxlength="100" required placeholder="Your name"></div>
+            <div class="contact-field"><label for="contactEmail">Email address <span aria-hidden="true">*</span></label><input id="contactEmail" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>
+          </div>
+          <div class="contact-field"><label for="contactSubject">What is your inquiry about?</label>
+            <select id="contactSubject" name="topic" required>
+              <option value="General inquiry">General inquiry</option>
+              <option value="Joining the mesh">Joining the mesh</option>
+              <option value="Repeater hosting or deployment">Repeater hosting or deployment</option>
+              <option value="Coverage or field report">Coverage or field report</option>
+              <option value="Hardware or technical question">Hardware or technical question</option>
+              <option value="Website feedback or correction">Website feedback or correction</option>
+            </select>
+          </div>
+          <div class="contact-field"><label for="contactMessage">Your message <span aria-hidden="true">*</span></label><textarea id="contactMessage" name="message" minlength="10" maxlength="4000" required placeholder="Tell us how we can help or what you have observed…"></textarea></div>
+          <div class="contact-hp" aria-hidden="true"><label for="contactWebsite">Website (leave blank)</label><input id="contactWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+          <p class="contact-note">Your name, email address, and message will be sent to APRSPH for the purpose of responding to your inquiry. Please allow time for a volunteer reply.</p>
+          <div class="contact-actions"><button class="btn btn-ink" id="contactSubmit" type="submit">Send message <svg fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#i-arrow"/></svg></button><span class="contact-note" style="margin:0">Or email us directly.</span></div>
+          <div id="contactStatus" class="contact-status" role="status" aria-live="polite" hidden></div>
+          <p class="contact-email-fallback" id="contactEmailFallback" hidden><a id="contactEmailLink" href="mailto:info@aprsph.net" class="btn btn-outline-email">Open your email app with this message</a></p>
+          <noscript><p class="contact-note">JavaScript is needed to show submission feedback. You may also email info@aprsph.net directly.</p></noscript>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <div class="footer-main">
+        <div><a href="#top" class="brand" aria-label="Back to MeshCore community guide"><span class="brand-mark"><img src="aprsph-logo.png" alt="" class="brand-logo" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'"><svg class="brand-fallback" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-tower"/></svg></span><span><strong>APRSPH <span style="color:#a7f1cd">MESH</span></strong><small>MeshCore community</small></span></a><p>APRSPH contributes repeaters, field testing, and shared resources to the wider Philippine MeshCore community. Independent operators maintain their own nodes. This is a supplemental, experimental communications network, not an emergency dispatch service; delivery is not guaranteed. Keep other options in your contingency toolkit. Operation depends on radio coverage and battery power in the participating phones (if used), radios, and repeaters. Follow applicable NTC rules.</p><p>MeshCore firmware is open source under the <a href="https://github.com/meshcore-dev/MeshCore/blob/main/license.txt" target="_blank" rel="noopener noreferrer">MIT License</a>. APRSPH MESH is an independent community initiative and is not officially affiliated with the MeshCore project.</p></div>
+        <div class="footer-links"><a href="/meshcore/net/">MESH Net</a><a href="#join">Join</a><a href="#coverage">Network</a><a href="#participate">Contribute</a><a href="#support">Support</a><a href="#faq">FAQ</a><a href="#contact">Contact</a><a href="https://aprsph.net/">APRSPH home</a><a href="https://aprsph.net/messenger/">Messenger</a></div>
+      </div>
+      <div class="footer-bottom"><span>© <span id="currentYear">2026</span> APRSPH community information</span><span>Field notes updated 17 November 2026 · Guide v2.3 · MESH Net added 28 November 2026</span></div>
+    </div>
+  </footer>
+  <script>
+    (function () {
+      'use strict';
+      const button = document.getElementById('menuButton');
+      const nav = document.getElementById('primaryNav');
+      function setMenu(open) {
+        nav.classList.toggle('open', open);
+        button.setAttribute('aria-expanded', String(open));
+        button.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+      }
+      button.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
+      nav.querySelectorAll('a').forEach(function (link) { link.addEventListener('click', function () { setMenu(false); }); });
+      document.addEventListener('keydown', function (event) { if (event.key === 'Escape') setMenu(false); });
+      const themeSelect = document.getElementById('themeSelect');
+      const themeKey = 'aprsph-meshcore-appearance-v1';
+      const deviceTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function applyAppearance(choice) {
+        const theme = choice === 'system'
+          ? (deviceTheme && deviceTheme.matches ? 'messenger-dark' : 'messenger-light')
+          : choice;
+        document.documentElement.dataset.themeChoice = choice;
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === 'messenger-light' ? '#ffffff' :
+          theme === 'warm' ? '#fffaf2' :
+          theme === 'messenger-dark' ? '#13273b' :
+          theme === 'contrast' ? '#050505' : '#0d2226';
+      }
+      themeSelect.value = document.documentElement.dataset.themeChoice || 'messenger-light';
+      themeSelect.addEventListener('change', function () {
+        applyAppearance(themeSelect.value);
+        try { localStorage.setItem(themeKey, themeSelect.value); } catch (e) {}
+      });
+      if (deviceTheme) {
+        const respondToDeviceTheme = function () {
+          if (themeSelect.value === 'system') applyAppearance('system');
+        };
+        if (deviceTheme.addEventListener) deviceTheme.addEventListener('change', respondToDeviceTheme);
+        else if (deviceTheme.addListener) deviceTheme.addListener(respondToDeviceTheme);
+      }
+      applyAppearance(themeSelect.value);
+
+      const contactForm = document.getElementById('meshContactForm');
+      if (contactForm) {
+        const contactButton = document.getElementById('contactSubmit');
+        const contactStatus = document.getElementById('contactStatus');
+        const emailFallback = document.getElementById('contactEmailFallback');
+        const emailLink = document.getElementById('contactEmailLink');
+        function prepareEmailFallback() {
+          const fields = new FormData(contactForm);
+          const topic = String(fields.get('topic') || 'General inquiry');
+          const name = String(fields.get('name') || '');
+          const email = String(fields.get('email') || '');
+          const message = String(fields.get('message') || '');
+          const subject = '[APRSPH MESH] ' + topic;
+          const body = 'Name: ' + name + '\nEmail: ' + email + '\nInquiry: ' + topic + '\n\n' + message;
+          emailLink.href = 'mailto:info@aprsph.net?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+          emailFallback.hidden = false;
+        }
+        contactForm.addEventListener('submit', async function (event) {
+          event.preventDefault();
+          if (!contactForm.reportValidity()) return;
+          emailFallback.hidden = true;
+          contactButton.disabled = true;
+          contactStatus.hidden = false;
+          contactStatus.className = 'contact-status';
+          contactStatus.textContent = 'Attempting to send your message…';
+          try {
+            const fields = new FormData(contactForm);
+            const response = await fetch(contactForm.action, {
+              method: 'POST',
+              body: JSON.stringify({
+                name: fields.get('name'),
+                email: fields.get('email'),
+                topic: fields.get('topic'),
+                message: fields.get('message'),
+                website: fields.get('website')
+              }),
+              headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
+              credentials: 'same-origin'
+            });
+            const contentType = (response.headers.get('content-type') || '').toLowerCase();
+            if (!contentType.includes('application/json')) throw new Error('This site is not yet configured to send form submissions.');
+            const payload = await response.json();
+            if (!response.ok || !payload || payload.ok !== true) {
+              throw new Error(payload && typeof payload.error === 'string' ? payload.error : 'The form could not be submitted.');
+            }
+            contactStatus.className = 'contact-status success';
+            contactStatus.textContent = 'The mail server accepted your message for delivery to APRSPH. Thank you.';
+            contactForm.reset();
+          } catch (error) {
+            contactStatus.className = 'contact-status error';
+            contactStatus.textContent = 'Your message was not sent through the website. Please use the prefilled email option below or write to info@aprsph.net directly.';
+            prepareEmailFallback();
+          } finally {
+            contactButton.disabled = false;
+          }
+        });
+      }
+      document.getElementById('currentYear').textContent = String(new Date().getFullYear());
+    }());
+  </script>
+<script>
+    (function () {
+      var button = document.getElementById('copyWallet');
+      var code = document.getElementById('usdtWallet');
+      var status = document.getElementById('walletCopyStatus');
+      if (!button || !code) return;
+      button.addEventListener('click', async function () {
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard unavailable');
+          await navigator.clipboard.writeText(code.textContent.trim());
+          status.textContent = 'Address copied.';
+        } catch (error) {
+          status.textContent = 'Select the address above to copy it.';
+        }
+      });
+    }());
+</script>
+</body>
+</html>
