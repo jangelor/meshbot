@@ -1,5 +1,31 @@
 # APRSPH MeshBot
 
+## v0.5.5 Community Gateway Edition
+
+MeshBot is an experimental APRSPH MESH infrastructure
+project based on MeshCore 1.18.0.
+
+Core bot services, channel archives and on-demand message
+recovery operate without an internet connection.
+
+The optional APRSPH MESH Net gateway enables approved
+operators to contribute public #net reception reports
+to APRSPH using Wi-Fi and authenticated HTTPS.
+
+This release does not inject internet messages into RF.
+Existing MeshCore companions and repeaters do not need
+modified firmware.
+
+- [Community Gateway source kit](releases/v0.5.5/meshbot-v055-community.zip)
+- [APRSPH MESH guide](https://aprsph.net/meshcore/)
+- [APRSPH MESH Net](https://aprsph.net/meshcore/net/)
+
+Gateway applications: info@aprsph.net
+
+Experimental release. DM replay remains disabled by default.
+Firmware hardware validation is required before deployment.
+
+
 Experimental standalone MeshCore companion firmware extension for Heltec LoRa 32 V4/V4.3. MeshBot provides optional archived channel history and best-effort encrypted DM packet recovery without a phone or Internet connection during operation.
 
 **v0.4.1 alpha, source preview based on the exact v0.3.9 kit.** Not production-ready. DM replay is experimental and OFF by default. Do not enable it on a general mesh: encrypted ordinary text and remote CLI share an outer packet type, and the bot cannot distinguish them. Test only on controlled consenting radios with remote CLI permissions disabled. Recovery is not guaranteed; one-byte destination identifiers can collide, duplicates may occur, and zero-hop replay only reaches nearby receivers. Do not rely on this for critical communications. Encrypted DM capture is enabled for registered users; channel archives store decrypted text locally. Inform users and obtain consent for archiving.
