@@ -11,7 +11,7 @@ def run(*args):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--work',type=Path,default=Path.home()/'meshbot-build-v038')
+    p.add_argument('--work',type=Path,default=Path.home()/'meshbot-build-v041')
     args=p.parse_args(); work=args.work.expanduser().resolve(); source=work/'source'
     if work.exists(): raise RuntimeError(f'Work directory already exists: {work}; choose a new --work.')
     if ROOT==work or ROOT in work.parents: raise RuntimeError('Keep build directory outside the release repository.')
@@ -20,6 +20,7 @@ def main():
     run('git','-C',source,'checkout','--detach',PIN)
     for script in ('relay_cli_patch.py','patch_meshbot.py'):
         run(sys.executable,ROOT/'bootstrap'/script,source)
+    run(sys.executable,ROOT/'baseline039'/'upgrade_meshbot.py','--source',source)
     upgrade(source)
     print('Prepared source:',source)
     print('Next: python -m platformio run -d',source,'-e heltec_v4_companion_radio_ble')

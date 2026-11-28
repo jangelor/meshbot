@@ -44,10 +44,15 @@ int main(){
  auto tick=[&](MeshBot& bot){clock_ms+=10000;bot.loop(m,[]{return 1790000000u;},false);};
  auto ack=[&](MeshBot& bot){uint32_t a=m.seq;assert(bot.ack(m,(uint8_t*)&a)==&m.users[0]);};
  for(int i=0;i<105;i++){std::string s="Bob: msg "+std::to_string(i);b.channel(m,2,1790000000+i,1790000000+i,s.c_str());}
- assert(!b.dm(m,m.users[1],"LAST Family 5"));
- assert(b.dm(m,m.users[0],"LAST Family 2"));tick(b);assert(m.sent.back().find("msg 103")!=std::string::npos);ack(b);tick(b);assert(m.sent.back().find("msg 104")!=std::string::npos);ack(b);
+ assert(b.dm(m,m.users[1],"LAST Family 5"));tick(b);assert(m.sent.back().find("access denied")!=std::string::npos);{uint32_t a=m.seq;assert(b.ack(m,(uint8_t*)&a)==&m.users[1]);}
+ assert(b.dm(m,m.users[0],"LAST Family 2"));tick(b);assert(m.sent.back().find("msg 104")!=std::string::npos);ack(b);tick(b);assert(m.sent.back().find("msg 103")!=std::string::npos);ack(b);
  // A fresh instance loads persistent config and scans the bounded ring.
- MeshBot c;clock_ms+=20000;assert(c.dm(m,m.users[0],"LAST 2 1"));tick(c);assert(m.sent.back().find("msg 104")!=std::string::npos);ack(c);
+ assert(b.handleBotCLI(m,"bot timezone +08:00",reply)&&!strcmp(reply,"OK"));
+ assert(b.handleBotCLI(m,"bot timezone +14:01",reply)&&strstr(reply,"Usage"));
+ assert(b.handleBotCLI(m,"bot timezone -12:01",reply)&&strstr(reply,"Usage"));
+ assert(b.handleBotCLI(m,"bot timezone +05:60",reply)&&strstr(reply,"Usage"));
+ char tztest[24]{};assert(meshbotFormatTime(1790000000u,480,tztest,sizeof(tztest))&&strstr(tztest,"+0800"));
+ MeshBot c;assert(c.handleBotCLI(m,"bot timezone",reply)&&strstr(reply,"+0800"));clock_ms+=20000;assert(c.dm(m,m.users[0],"LAST 2 1"));tick(c);assert(m.sent.back().find("msg 104")!=std::string::npos&&m.sent.back().find("+0800")!=std::string::npos);ack(c);
  clock_ms+=20000;assert(c.dm(m,m.users[0],"SUBSCRIBE Family"));tick(c);assert(m.sent.back().find("Subscribed to Family [2]. Use CATCHUP Family")!=std::string::npos);ack(c);
  clock_ms+=31*60*1000; c.channel(m,2,1790000150,1790000150,"Bob: new msg");c.heard(m,m.users[0]);tick(c);tick(c);assert(m.sent.back()=="Possibly missed: Family [2]: 1. CATCHUP Family");ack(c);
  clock_ms+=20000;assert(c.dm(m,m.users[0],"CATCHUP Family"));tick(c);assert(m.sent.back().find("new msg")!=std::string::npos);ack(c);
@@ -57,8 +62,10 @@ int main(){
  // Key change disables retrieval until explicitly re-enabled and authorized again.
  m.channels[2].channel.secret[0]=7;clock_ms+=20000;assert(c.dm(m,m.users[0],"LAST Family 1"));tick(c);assert(m.sent.back().find("not authorized")!=std::string::npos);ack(c);
  // v0.2 diagnostics and open PING (only, no archive disclosure).
- clock_ms+=31000;assert(c.dm(m,m.users[1],"PING"));tick(c);assert(m.sent.back()=="MeshBot v0.3.8 online.");uint32_t probe=m.seq;assert(c.ack(m,(uint8_t*)&probe)==&m.users[1]);
- assert(!c.dm(m,m.users[1],"LAST Family 1"));
+ clock_ms+=31000;assert(c.dm(m,m.users[1],"PING"));tick(c);assert(m.sent.back()=="MeshBot v0.4.1 online.");uint32_t probe=m.seq;assert(c.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ assert(c.dm(m,m.users[1],"LAST Family 1"));clock_ms+=31000;tick(c);tick(c);assert(m.sent.back().find("access denied")!=std::string::npos);probe=m.seq;assert(c.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ clock_ms+=31000;assert(c.dm(m,m.users[1],"HELP CHECK"));tick(c);assert(m.sent.back().find("basic telemetry")!=std::string::npos);probe=m.seq;assert(c.ack(m,(uint8_t*)&probe)==&m.users[1]);
+ clock_ms+=31000;assert(c.dm(m,m.users[0],"HELP CATCHUP"));tick(c);assert(m.sent.back().find("newest first")!=std::string::npos);ack(c);
  assert(c.handleBotCLI(m,"bot debug",reply));assert(strstr(reply,"adv 1")&&strstr(reply,"known 1"));
  assert(c.handleBotCLI(m,"bot channels",reply));assert(strstr(reply,"2:off Family"));
  assert(c.handleBotCLI(m,"bot idle 60",reply)&&!strcmp(reply,"OK"));
@@ -119,7 +126,7 @@ int main(){
  assert(remote.handleRemoteCLI(m,m.users[0],"bot status",utc,utc,reply)&&strstr(reply,"locally"));
  assert(remote.handleBotCLI(m,"bot remote on",reply)&&!strcmp(reply,"OK"));
  assert(remote.handleRemoteCLI(m,m.users[1],"bot status",utc,utc,reply)&&!reply[0]);
- assert(remote.handleRemoteCLI(m,m.users[0],"  AB| bot status",utc,utc,reply)&&!strncmp(reply,"AB|MeshBot v0.3.8",16));
+ assert(remote.handleRemoteCLI(m,m.users[0],"  AB| bot status",utc,utc,reply)&&!strncmp(reply,"AB|MeshBot v0.4.1",16));
  assert(!remote.handleRemoteCLI(m,m.users[0],"get name",utc,utc,reply));
  assert(remote.handleRemoteCLI(m,m.users[0],"bot dm replay on",utc,utc,reply)&&strstr(reply,"local bot CLI only"));
  assert(remote.handleRemoteCLI(m,m.users[0],"bot dm capture off",utc,utc,reply)&&strstr(reply,"local bot CLI only"));
@@ -137,6 +144,10 @@ int main(){
  assert(remoteRestart.handleRemoteCLI(m,m.users[0],"bot dm status",utc+1,utc+1,reply)&&strstr(reply,"closed"));
  assert(remoteRestart.handleRemoteCLI(m,m.users[0],"bot dm users 0",utc,utc,reply)&&!strstr(reply,"local bot CLI only"));
  assert(remoteRestart.handleRemoteCLI(m,m.users[0],"bot dm users 0 garbage",utc,utc,reply)&&strstr(reply,"local bot CLI only"));
+ assert(remoteRestart.handleRemoteCLI(m,m.users[1],"bot timezone -05:30",utc+2,utc+2,reply)&&!reply[0]);
+ assert(remoteRestart.handleRemoteCLI(m,m.users[0],"bot timezone -05:30",utc+2,utc+2,reply)&&!strcmp(reply,"OK"));
+ assert(remoteRestart.handleRemoteCLI(m,m.users[0],"bot timezone",utc+2,utc+2,reply)&&strstr(reply,"-0530"));
+ assert(remoteRestart.handleBotCLI(m,"bot timezone UTC",reply)&&!strcmp(reply,"OK"));
  // Clock bootstrap with bad RTC: require both admin permissions and fresh challenge.
  m.testUTC=10;
  assert(remoteRestart.handleBotCLI(m,"bot clock status",reply)&&strstr(reply,"not set"));
@@ -180,9 +191,10 @@ int main(){
  assert(!strcmp(m.channels[10].name,"Protected")&&m.channels[10].channel.secret[0]==0x88);
  uint8_t derived[32]{};mesh::Utils::sha256(derived,16,(const uint8_t*)"#fresh",6);assert(!memcmp(derived,m.channels[11].channel.secret,32));
  clock_ms+=61000;for(int i=0;i<12;i++)dyn.channel(m,11,1790000700+i,1790000700+i,("Bob: fresh "+std::to_string(i)).c_str());dyn.heard(m,m.users[0]);tick(dyn);tick(dyn);assert(m.sent.back().find("Possibly missed:")!=std::string::npos);ack(dyn);clock_ms+=31000;assert(dyn.dm(m,m.users[0],"STATUS 11"));tick(dyn);assert(m.sent.back().find("#fresh [11]:12")!=std::string::npos);ack(dyn);
- clock_ms+=31000;assert(dyn.dm(m,m.users[0],"CATCHUP #fresh 10"));for(int i=0;i<10;i++){tick(dyn);assert(m.sent.back().find("fresh "+std::to_string(i))!=std::string::npos);ack(dyn);}tick(dyn);assert(m.sent.back().find("2 more possibly missed in #fresh")!=std::string::npos);ack(dyn);
- MeshBot resumed;clock_ms+=31000;assert(resumed.dm(m,m.users[0],"CATCHUP #fresh 10"));for(int i=10;i<12;i++){tick(resumed);assert(m.sent.back().find("fresh "+std::to_string(i))!=std::string::npos);ack(resumed);}
- clock_ms+=31000;assert(resumed.dm(m,m.users[0],"LAST #fresh 10"));for(int i=2;i<12;i++){tick(resumed);assert(m.sent.back().find("fresh "+std::to_string(i))!=std::string::npos);ack(resumed);}
+ clock_ms+=31000;assert(dyn.dm(m,m.users[0],"CATCHUP #fresh 10"));tick(dyn);assert(m.sent.back().find("fresh 11")!=std::string::npos);ack(dyn);assert(dyn.dm(m,m.users[0],"STOP"));
+ MeshBot continuing;clock_ms+=31000;assert(continuing.dm(m,m.users[0],"CATCHUP #fresh 9"));for(int i=10;i>=2;i--){tick(continuing);assert(m.sent.back().find("fresh "+std::to_string(i))!=std::string::npos);ack(continuing);}tick(continuing);assert(m.sent.back().find("2 more possibly missed in #fresh")!=std::string::npos);ack(continuing);
+ MeshBot resumed;clock_ms+=31000;assert(resumed.dm(m,m.users[0],"CATCHUP #fresh 10"));for(int i=1;i>=0;i--){tick(resumed);assert(m.sent.back().find("fresh "+std::to_string(i))!=std::string::npos);ack(resumed);}
+ clock_ms+=31000;assert(resumed.dm(m,m.users[0],"LAST #fresh 10"));for(int i=11;i>=2;i--){tick(resumed);assert(m.sent.back().find("fresh "+std::to_string(i))!=std::string::npos);ack(resumed);}
  // Remote/local retrieval limits survive restart; STOP cancels only the requester's active job.
  assert(resumed.handleBotCLI(m,"bot history max 8",reply)&&!strcmp(reply,"OK"));assert(resumed.handleBotCLI(m,"bot history default 6",reply)&&!strcmp(reply,"OK"));
  MeshBot limited;assert(limited.handleBotCLI(m,"bot history",reply)&&strstr(reply,"default 6; max 8"));clock_ms+=31000;assert(limited.dm(m,m.users[0],"LAST #fresh 10"));tick(limited);ack(limited);assert(limited.dm(m,m.users[0],"STOP"));assert(limited.handleBotCLI(m,"bot queue",reply)&&strstr(reply,"job idle"));
@@ -238,6 +250,7 @@ int main(){
  DMRecovery passive;passive.sync(m,true);int probeBefore=m.probes;pkt.payload[4]=90;passive.capture(pkt,0x99,m.testUTC);clock_ms+=31000;passive.presenceTick(m,false);assert(m.probes==probeBefore);assert(passive.local(m,"bot dm presence",out)&&strstr(out,"flash 1"));
  // First public hashtag subscription enrolls an unregistered known companion in open mode.
  MeshBot simple;assert(simple.handleBotCLI(m,"bot dm policy open",reply));assert(simple.handleBotCLI(m,"bot autochannel on",reply));clock_ms+=31000;assert(simple.dm(m,m.users[1],"SUBSCRIBE #newuser"));tick(simple);assert(m.sent.back().find("Subscribed to #newuser")!=std::string::npos);
+ puts("PASS: display timezone persistence and remote authorization, topic help, newest-first history and STOP/resume across reboot");
  puts("PASS: timeout retention, passive restart fallback, one-command hashtag subscription");
  puts("PASS: adaptive staging, keyed tagged response, demand probe, low-suspicion discard, flood retention, Favorite mutation");
  puts("PASS: private channel policy persistence, Favorite revocation, priority whitelist, manual ACL preservation, remote grants, and key-change safety");
@@ -249,4 +262,5 @@ int main(){
  puts("PASS: approval request, admin notification, approval, subscriber confirmation, reserved priority slot");
  puts("PASS: DM registration independent of channel, dedup, local replay, unique packet per burst, persistent registration / persistent cache");
  puts("PASS: ring rollover, restart, ACL, last, subscribe, activity notice, catchup, key-change isolation");
+ return 0;
 }

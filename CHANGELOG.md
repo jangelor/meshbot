@@ -15,6 +15,17 @@ An APRSPH MESH project. This is a retrospective changelog of the local alpha sou
 | v0.3.6 | Local clock setting and challenge-based remote synchronization | Accurate expiration and remote write validation after clock loss. |
 | v0.3.7 | Per-channel explicit/Favorites/whitelist policy and remote ACL management | Make private channel deployment simpler without opening archives to community users. |
 | v0.3.8 | Shared RAM observation tier, demand-driven base telemetry, passive fallback, separate DM inactivity, 2-packet default replay batch, remote Favorite/name grants and one-step hashtag enrollment | Reduce unnecessary flash writes and potential replay traffic; avoid periodic flooding while retaining support for mobile stations and standard companions. |
+| v0.3.9 | Fixed-offset display timestamps, newest-first LAST/CATCHUP, topic-specific HELP, ACK-safe reverse progress | Make history easier to skim and stop early, avoid unnecessary RF replies, keep UTC clock and storage unchanged. |
+| v0.4 | Initial English conversational interface built against an older baseline (superseded; do not deploy) | Exposed the need to preserve the subsequent v0.3.x features. |
+| v0.4.1 | Integrates the conversational layer into the exact v0.3.9 headers; queue, diagnostics, onboarding, BACKLOG/GROUPS/INFO/MORE, and safe installer | Improves accessibility while preserving persistence, adaptive presence, authenticated remote CLI, local-time display, and newest-first ACK-safe retrieval. |
+
+## v0.4.1 design decision
+
+Keep the established v0.3.9 data formats and radio hooks intact. English requests map to the existing authorized commands and original delivery/cursor engine. One short response when serviced; no extra RF busy acknowledgment by default. A bounded volatile queue absorbs some contention but cannot guarantee delivery, and under sustained load background notices can be delayed. Native regression tests and upgrade fixtures pass; actual ESP32 memory/linking and RF behavior still require validation. The v0.4 installer is withdrawn because it replaced newer headers with v0.3.1-derived code. v0.4.1 refuses unverified source trees.
+
+## v0.3.9 design decision and illustrative airtime impact
+
+Newest-first archive retrieval lets users stop when they reach messages they recognize, rather than wait through older records first. Example: a 10-record request where the user recognizes record 4 in the newest-first sequence and sends STOP before record 5 is queued. Six of ten planned history records can be avoided (60% fewer history records for that request), assuming one RF reply per record and timely cancellation. A STOP command consumes airtime itself, and already queued messages may still arrive. Fragmentation, acknowledgments, path length, forwarding, and any remaining-backlog summary affect actual airtime. This is a conditional estimate, not a measured saving. Topic-specific HELP returns one reply instead of a long multi-packet manual. A bot-wide fixed UTC offset is applied only when rendering text, preserving original timestamps and clock-based security. CATCHUP moves the upper edge of the pending range only on full-record ACK. Later inactivity can conservatively reinclude records; no read receipt is inferred. No changes to probe budget, cache capacity or raw replay safety policy.
 
 ## v0.3.8 design decision
 
