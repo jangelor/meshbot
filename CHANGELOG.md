@@ -38,3 +38,31 @@ All eligible opaque DM candidates initially occupy the existing 64-slot pool. At
 Default observation window 120 s, reachability freshness 180 s, per-user minimum probe interval 900 s, global gap 60 s, rolling limit 10 probe attempts per hour per continuously running bot, no automatic retry. Counters reset on reboot. One request can cover several candidates for a destination. A request may itself be a flood; a path response can also flood. The cap limits originated discovery transactions, not individual repeater retransmissions or LoRa duty cycle.
 
 Illustration: if 30 subscribers were polled every 15 minutes, that would originate 120 probes/h. The 10/h budget permits at most 10/h (91.7% fewer originated probes compared with that hypothetical polling design). With 5 repeaters forwarding each request and response once, a successful two-leg probe can cause roughly 12 RF transmissions; 10 probes can cause roughly 120 transmissions versus 1,440 in the hypothetical periodic model. Actual path lengths, flood scope, losses, collisions, duplicates, spreading factor and payload length change airtime. Multiple bots multiply the budget; no inter-bot coordination yet. The previous passive-only version sent zero probes, so this feature **adds** probe traffic compared to v0.3.7. Net savings depend on avoided recovery traffic; they are not established. The automatic experimental raw replay batch decreases from 3 to 2 packets (33% fewer raw packets per full burst; notices and routing overhead excluded). If actual replay stays off, the benefit of probes is presence evidence and selective retention, not RF replay savings. Use `bot dm presence` to compare staged/promoted/discarded, probes, responses and timeouts. Lower the probe load or turn it off on busy meshes. Measure actual channel occupancy and retransmissions with an RF logger before claiming savings.
+
+## v0.6.5-preview2-rc1 (2026-12-02)
+
+### Added
+
+- Persistent gateway profiles and radio presets.
+- PROFILE2 browser USB provisioning.
+- Authenticated regional packet exchange.
+- Automatic gateway startup.
+- Server-controlled transmission permissions.
+- Regional job validation and expiration.
+- Persistent local emergency stop.
+- Firmware source checksum manifest.
+- RC1 packaging utility and operator guide.
+
+### Validation
+
+- Heltec V4 compilation successful.
+- Merged firmware generated.
+- Public configuration template verified.
+
+### Known limitations
+
+- Invited development testing only.
+- Physical RF and USB validation pending.
+- Antipolo and Telegram integration incomplete.
+- Optional #net reporting pending.
+- Independent reproducibility and security audit pending.
