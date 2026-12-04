@@ -1,0 +1,6 @@
+Fresh merged image: 0x0
+Merged image populated slot: app0 at 0x10000
+Application slots in build:
+app0: 0x10000 (capacity 6553600 bytes)
+app1: 0x650000 (capacity 6553600 bytes)
+Existing device layout and active slot must be independently confirmed before upgrade. Do not infer active slot from merged image.

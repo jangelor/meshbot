@@ -20,3 +20,8 @@ before-v*/
 *.pem
 *.key
 .env*
+
+# Private gateway configuration
+NetGatewayConfig.local.h
+.pio/
+before-rc3-*/
