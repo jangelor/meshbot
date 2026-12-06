@@ -1,0 +1,11 @@
+{
+  "platformio.ini": "68e1bb8530b9c4203b89b72c90bdf2e567702f9a054de312987bf2617c450386",
+  "variants/heltec_v3/platformio.ini": "32f19c86a22aecc23701e1d7934230eff566867d146c51971cdd48f70d58eee6",
+  "examples/companion_radio/MyMesh.cpp": "3e848671692760686787c1cd023d1c7a14b9cf59e90428ac3ae3c95f15d47088",
+  "examples/companion_radio/MeshBot.h": "86939e74d20508d24e07094ae69780fe0dc5db1a09298530aa15425a243b79b7",
+  "examples/companion_radio/DMRecovery.h": "3eb1f0ca503dfdb6c3eaa2a99ceb59b500424933c167cf32dcb0bfd386461a33",
+  "examples/companion_radio/RegionalJob.h": "c846c7f94707c0159f6c5ad36ea95350e9e7f914b44895aa9fd9db05ef27d07a",
+  "examples/companion_radio/main.cpp": "c11f59782a5f734d7938f85f7b363da543c03b86d05fa180ebb78e92ff48bc36",
+  "examples/companion_radio/NetGateway.h": "a8f24693b7e9ee29a812dbfe3f0c1659d3a0bef86232032d5c942f7e7baca0ed",
+  "examples/companion_radio/GatewayMode.h": "5e37f5fc0f93d3022d31bf6a7617ab0152eb1edf18d637e6685d9b50976e19ed"
+}
